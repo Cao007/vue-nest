@@ -5,16 +5,16 @@ import type { Request } from 'express';
  * 所有值都会截断 / 脱敏后再入库，避免超长字段或敏感信息落库。
  */
 
-/** 解析真实客户端 IP（兼容常见反向代理） */
+/** 使用 Express 按 trust proxy 解析的客户端 IP，避免直接信任可伪造的转发头 */
 export function getClientIp(req: Request): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.length > 0) {
-    return forwarded.split(',')[0].trim();
+  let ip: string | undefined;
+  try {
+    ip = req.ip;
+  } catch {
+    ip = req.socket?.remoteAddress;
   }
-  const realIp = req.headers['x-real-ip'];
-  if (typeof realIp === 'string' && realIp.length > 0) return realIp;
 
-  return (req.ip || req.socket?.remoteAddress || '').replace('::ffff:', '');
+  return (ip || req.socket?.remoteAddress || '').replace(/^::ffff:/i, '').slice(0, 64);
 }
 
 /** 获取 User-Agent 并按日志表字段长度截断 */

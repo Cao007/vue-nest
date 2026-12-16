@@ -50,14 +50,16 @@
  * 标签列表及 sessionStorage 持久化由 useTagsViewStore 维护；
  * 拖拽使用 Pointer Events 而非原生 HTML5 拖拽，以便实时换位并用 FLIP 动画平滑过渡。
  */
+import { usePermissionStore } from '@/store/permission';
 import { useTagsViewStore, type TagView } from '@/store/tags-view';
 import { translateMenuTitle } from '@/utils/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
-// 首页标签固定存在且不可关闭
-const HOME_PATH = '/dashboard';
+// 当前账号的首个实际页面作为固定首页，不假设所有账号都拥有 dashboard 权限
+const permissionStore = usePermissionStore();
+const homePath = computed(() => permissionStore.homePath);
 
 const tagsViewStore = useTagsViewStore();
 const route = useRoute();
@@ -67,7 +69,7 @@ const { t } = useI18n();
 const tags = computed(() => tagsViewStore.visitedViews);
 
 function isClosable(tag: TagView): boolean {
-  return tag.path !== HOME_PATH;
+  return !tag.affix && tag.path !== homePath.value;
 }
 
 function handleTagClick(path: string): void {
@@ -220,7 +222,7 @@ function closeAll(): void {
   hideContextMenu();
   tags.value.filter((item) => isClosable(item)).forEach((item) => tagsViewStore.delView(item.path));
   if (!tags.value.some((item) => item.path === route.path)) {
-    const home = tags.value.find((item) => item.path === HOME_PATH);
+    const home = tags.value.find((item) => item.path === homePath.value);
     router.push(home ? home.path : '/');
   }
 }

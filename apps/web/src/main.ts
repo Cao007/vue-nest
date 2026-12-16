@@ -1,3 +1,4 @@
+import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY } from '@admin/shared';
 import { createApp } from 'vue';
 import { createPinia } from 'pinia';
 import ElementPlus from 'element-plus';
@@ -34,5 +35,13 @@ app.use(ElementPlus, { locale: i18n.global.locale.value === 'zh-CN' ? zhCn : en 
 
 setupDirectives(app);
 setupRouterGuard(router);
+
+// 其他标签页退出或切换账号时重载，清理旧身份、动态路由与缓存；静默刷新 token 不打断当前页面
+window.addEventListener('storage', (event) => {
+  if (event.storageArea !== localStorage) return;
+  const tokenRemoved =
+    event.newValue === null && (event.key === ACCESS_TOKEN_KEY || event.key === REFRESH_TOKEN_KEY);
+  if (event.key === null || tokenRemoved) window.location.reload();
+});
 
 app.mount('#app');

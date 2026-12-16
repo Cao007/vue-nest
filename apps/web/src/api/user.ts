@@ -15,7 +15,6 @@ export interface UserPayload {
   phone?: string;
   status?: number;
   remark?: string;
-  roleIds?: number[];
 }
 
 export const listUsers = (params: UserQuery) =>

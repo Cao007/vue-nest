@@ -53,12 +53,13 @@ export class JwtAuthGuard implements CanActivate {
       );
     }
 
-    if (payload.type !== 'access' || !payload.sub) {
+    if (payload.type !== 'access' || !payload.sub || !payload.sid) {
       throw BusinessException.unauthorized('无效的访问令牌');
     }
 
-    // 与 Redis 中的当前会话比对：退出登录、改密、踢人下线后 sid 不再匹配，旧 token 立即失效
-    const sessionId = await this.redisService.get(CacheKey.session(payload.sub));
+    // 会话值为 sid:currentRefreshJti；access 只比对 sid，刷新轮换不会使同会话 access 提前失效
+    const sessionValue = await this.redisService.get(CacheKey.session(payload.sub));
+    const sessionId = sessionValue?.split(':', 1)[0];
     if (!sessionId || sessionId !== payload.sid) {
       throw BusinessException.unauthorized('登录状态已失效，请重新登录');
     }

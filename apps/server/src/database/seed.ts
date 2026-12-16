@@ -1,7 +1,7 @@
 /**
  * 数据库种子脚本（pnpm seed）：初始化菜单/权限资源、内置角色、内置账号、字典、系统参数与示例任务。
  * 幂等设计：按编码/账号/configKey 存在性判断，重复执行不会覆盖已有数据；
- * 菜单与定时任务仅在表为空时整体初始化。新增菜单/权限点需同步维护 MENU_SEEDS。
+ * 菜单按稳定标识增量补齐，定时任务仅在表为空时整体初始化。新增菜单/权限点需同步维护 MENU_SEEDS。
  */
 import 'dotenv/config';
 import { hashPassword } from '@/common/utils/password.util';
@@ -349,39 +349,56 @@ const MENU_SEEDS: MenuSeed[] = [
 ];
 
 async function seedMenus(): Promise<number> {
-  const menuRepository = AppDataSource.getRepository(SysMenu);
-  // 仅当菜单表为空时初始化，避免覆盖运维已有菜单配置
-  if ((await menuRepository.count()) > 0) {
-    console.log('• 菜单数据已存在，跳过初始化');
-    return 0;
-  }
+  const createdCount = await AppDataSource.transaction(async (manager) => {
+    const menuRepository = manager.getRepository(SysMenu);
+    const menus = await menuRepository.find({ order: { id: 'ASC' } });
+    const idMap = new Map<string, number>();
+    let count = 0;
 
-  // 种子用 key 表达父子关系，落库后记录 key -> 自增 id 以解析 parentKey（父节点需排在子节点之前）
-  const idMap = new Map<string, number>();
-  for (const seed of MENU_SEEDS) {
-    const parentId = seed.parentKey ? (idMap.get(seed.parentKey) ?? 0) : 0;
-    const saved = await menuRepository.save(
-      menuRepository.create({
-        parentId,
-        name: seed.name,
-        type: seed.type,
-        path: seed.path ?? '',
-        component: seed.component ?? '',
-        icon: seed.icon ?? '',
-        permission: seed.permission ?? '',
-        sort: seed.sort ?? 0,
-        visible: seed.visible ?? 1,
-        keepAlive: 1,
-        status: 1,
-        redirect: seed.redirect ?? '',
-        remark: seed.remark ?? ''
-      })
-    );
-    idMap.set(seed.key, saved.id);
-  }
+    // 按钮按权限码、目录与页面按路径识别；允许人工改名，重复执行不会生成重复子树
+    for (const seed of MENU_SEEDS) {
+      const parentId = seed.parentKey ? idMap.get(seed.parentKey) : 0;
+      if (seed.parentKey && parentId === undefined) {
+        throw new Error(`菜单种子 ${seed.key} 的父级 ${seed.parentKey} 尚未初始化`);
+      }
 
-  console.log(`• 已初始化 ${MENU_SEEDS.length} 条菜单/权限资源`);
-  return MENU_SEEDS.length;
+      const existing = menus.find((menu) => {
+        if (menu.type !== seed.type) return false;
+        return seed.type === 'button'
+          ? menu.permission === (seed.permission ?? '')
+          : menu.path === (seed.path ?? '');
+      });
+      if (existing) {
+        idMap.set(seed.key, existing.id);
+        continue;
+      }
+
+      const saved = await menuRepository.save(
+        menuRepository.create({
+          parentId: parentId ?? 0,
+          name: seed.name,
+          type: seed.type,
+          path: seed.path ?? '',
+          component: seed.component ?? '',
+          icon: seed.icon ?? '',
+          permission: seed.permission ?? '',
+          sort: seed.sort ?? 0,
+          visible: seed.visible ?? 1,
+          keepAlive: 1,
+          status: 1,
+          redirect: seed.redirect ?? '',
+          remark: seed.remark ?? ''
+        })
+      );
+      menus.push(saved);
+      idMap.set(seed.key, saved.id);
+      count += 1;
+    }
+    return count;
+  });
+
+  console.log(`• 菜单数据就绪，本次新增 ${createdCount} 条菜单/权限资源`);
+  return createdCount;
 }
 
 async function seedRoles(): Promise<{ superRole: SysRole; commonRole: SysRole }> {
@@ -389,11 +406,8 @@ async function seedRoles(): Promise<{ superRole: SysRole; commonRole: SysRole }>
   const menuRepository = AppDataSource.getRepository(SysMenu);
   const allMenus = await menuRepository.find();
 
-  // super_admin 授权全部菜单；common 仅在首次（无任何授权）时给首页与个人中心
-  let superRole = await roleRepository.findOne({
-    where: { code: 'super_admin' },
-    relations: { menus: true }
-  });
+  // 默认授权仅在创建角色时写入，重复 seed 不恢复或覆盖已有授权
+  let superRole = await roleRepository.findOne({ where: { code: 'super_admin' } });
   if (!superRole) {
     superRole = await roleRepository.save(
       roleRepository.create({
@@ -401,19 +415,13 @@ async function seedRoles(): Promise<{ superRole: SysRole; commonRole: SysRole }>
         code: 'super_admin',
         sort: 1,
         status: 1,
-        remark: '内置角色，拥有全部权限'
+        remark: '内置角色，拥有全部权限',
+        menus: allMenus
       })
     );
   }
-  if (!superRole.menus || superRole.menus.length !== allMenus.length) {
-    superRole.menus = allMenus;
-    await roleRepository.save(superRole);
-  }
 
-  let commonRole = await roleRepository.findOne({
-    where: { code: 'common' },
-    relations: { menus: true }
-  });
+  let commonRole = await roleRepository.findOne({ where: { code: 'common' } });
   if (!commonRole) {
     commonRole = await roleRepository.save(
       roleRepository.create({
@@ -421,13 +429,10 @@ async function seedRoles(): Promise<{ superRole: SysRole; commonRole: SysRole }>
         code: 'common',
         sort: 2,
         status: 1,
-        remark: '仅可访问首页与个人中心'
+        remark: '仅可访问首页与个人中心',
+        menus: allMenus.filter((menu) => ['首页', '个人中心'].includes(menu.name))
       })
     );
-  }
-  if (!commonRole.menus || commonRole.menus.length === 0) {
-    commonRole.menus = allMenus.filter((menu) => ['首页', '个人中心'].includes(menu.name));
-    await roleRepository.save(commonRole);
   }
 
   console.log('• 角色数据就绪：super_admin / common');
@@ -440,7 +445,7 @@ async function seedUsers(superRole: SysRole, commonRole: SysRole): Promise<void>
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? 'Admin@123456';
   const demoPassword = process.env.SEED_DEMO_PASSWORD ?? 'Demo@123456';
 
-  const admin = await userRepository.findOne({ where: { username: 'admin' }, relations: { roles: true } });
+  const admin = await userRepository.findOne({ where: { username: 'admin' } });
   if (!admin) {
     await userRepository.save(
       userRepository.create({
@@ -453,26 +458,29 @@ async function seedUsers(superRole: SysRole, commonRole: SysRole): Promise<void>
         roles: [superRole]
       })
     );
-    console.log(`• 已创建管理员账号 admin / ${adminPassword}`);
-  } else if (!admin.roles?.length) {
-    admin.roles = [superRole];
-    await userRepository.save(admin);
+    console.log('• 已创建管理员账号 admin');
   }
 
-  const demo = await userRepository.findOne({ where: { username: 'demo' }, relations: { roles: true } });
-  if (!demo) {
-    await userRepository.save(
-      userRepository.create({
-        username: 'demo',
-        password: await hashPassword(demoPassword),
-        nickname: '演示账号',
-        email: 'demo@example.com',
-        status: 1,
-        remark: '用于验证最小权限效果',
-        roles: [commonRole]
-      })
-    );
-    console.log(`• 已创建演示账号 demo / ${demoPassword}`);
+  const demoEnabled =
+    process.env.SEED_DEMO_ENABLED === undefined
+      ? process.env.NODE_ENV !== 'production'
+      : process.env.SEED_DEMO_ENABLED === 'true';
+  if (demoEnabled) {
+    const demo = await userRepository.findOne({ where: { username: 'demo' } });
+    if (!demo) {
+      await userRepository.save(
+        userRepository.create({
+          username: 'demo',
+          password: await hashPassword(demoPassword),
+          nickname: '演示账号',
+          email: 'demo@example.com',
+          status: 1,
+          remark: '用于验证最小权限效果',
+          roles: [commonRole]
+        })
+      );
+      console.log('• 已创建演示账号 demo');
+    }
   }
 }
 

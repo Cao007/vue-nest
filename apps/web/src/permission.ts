@@ -36,10 +36,11 @@ export function setupRouterGuard(router: Router): void {
       try {
         const profile = await userStore.fetchProfile();
         permissionStore.setProfile(profile);
+        useTagsViewStore().filterViews(permissionStore.routes, permissionStore.homePath);
         permissionStore.routes.forEach((route) => router.addRoute('Layout', route));
         router.addRoute({ path: '/:pathMatch(.*)*', name: 'CatchAll', redirect: '/404' });
-        // 重新进入目标路由，让新挂载的路由生效
-        return { ...to, replace: true };
+        // 仅按路径重新匹配，不能携带旧的父路由 name，否则根路径会停留在 Layout 而不进入首页子路由
+        return { path: to.path, query: to.query, hash: to.hash, replace: true };
       } catch {
         userStore.resetLocal();
         permissionStore.reset();
@@ -52,7 +53,7 @@ export function setupRouterGuard(router: Router): void {
 
   router.afterEach((to) => {
     NProgress.done();
-    useTagsViewStore().addView(to);
+    useTagsViewStore().addView(to, usePermissionStore().homePath);
   });
 
   router.onError(() => {

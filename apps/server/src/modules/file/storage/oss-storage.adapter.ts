@@ -122,12 +122,10 @@ export class OssStorageAdapter implements StorageAdapter, OnModuleInit {
   }
 
   private async createBucketIfAbsent(): Promise<void> {
-    const exists = await this.client
-      .send(new HeadBucketCommand({ Bucket: this.options.bucket }))
-      .then(() => true)
-      .catch(() => false);
-
-    if (!exists) {
+    try {
+      await this.client.send(new HeadBucketCommand({ Bucket: this.options.bucket }));
+    } catch (error) {
+      if (!this.isBucketNotFound(error)) throw error;
       await this.client.send(new CreateBucketCommand({ Bucket: this.options.bucket }));
       this.logger.log(`已创建 bucket：${this.options.bucket}`);
     }
@@ -137,26 +135,39 @@ export class OssStorageAdapter implements StorageAdapter, OnModuleInit {
     }
   }
 
+  private isBucketNotFound(error: unknown): boolean {
+    const s3Error = error as {
+      name?: string;
+      code?: string;
+      Code?: string;
+      $metadata?: { httpStatusCode?: number };
+    };
+    return (
+      s3Error.$metadata?.httpStatusCode === 404 ||
+      s3Error.name === 'NoSuchBucket' ||
+      s3Error.code === 'NoSuchBucket' ||
+      s3Error.Code === 'NoSuchBucket'
+    );
+  }
+
   /** 开发期默认公读，前端才可以直接回显；生产可设 OSS_PUBLIC_READ=false 改用 CDN 或预签名 */
   private async applyPublicReadPolicy(): Promise<void> {
-    await this.client
-      .send(
-        new PutBucketPolicyCommand({
-          Bucket: this.options.bucket,
-          Policy: JSON.stringify({
-            Version: '2012-10-17',
-            Statement: [
-              {
-                Effect: 'Allow',
-                Principal: { AWS: ['*'] },
-                Action: ['s3:GetObject'],
-                Resource: [`arn:aws:s3:::${this.options.bucket}/*`]
-              }
-            ]
-          })
+    await this.client.send(
+      new PutBucketPolicyCommand({
+        Bucket: this.options.bucket,
+        Policy: JSON.stringify({
+          Version: '2012-10-17',
+          Statement: [
+            {
+              Effect: 'Allow',
+              Principal: { AWS: ['*'] },
+              Action: ['s3:GetObject'],
+              Resource: [`arn:aws:s3:::${this.options.bucket}/*`]
+            }
+          ]
         })
-      )
-      .catch((error: unknown) => this.logger.warn(`设置 bucket 公读策略失败：${(error as Error).message}`));
+      })
+    );
   }
 
   /** 优先使用 publicUrl（CDN/自定义域名），未配置时回退到 endpoint/bucket */

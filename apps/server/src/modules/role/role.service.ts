@@ -64,6 +64,9 @@ export class RoleService {
     if (role.code === SUPER_ADMIN_ROLE && dto.code && dto.code !== role.code) {
       throw BusinessException.business('内置超级管理员角色编码不可修改');
     }
+    if (role.code === SUPER_ADMIN_ROLE && dto.status === 0) {
+      throw BusinessException.business('内置超级管理员角色不可禁用');
+    }
     if (dto.code && dto.code !== role.code) {
       const exists = await this.roleRepository.exists({ where: { code: dto.code } });
       if (exists) throw BusinessException.conflict(`角色编码 ${dto.code} 已存在`);
@@ -99,15 +102,18 @@ export class RoleService {
     return (role.menus ?? []).map((menu) => menu.id);
   }
 
-  /**
-   * 覆盖式保存角色的菜单/按钮授权（全量替换关联表），完成后刷新权限缓存版本。
-   * 注意：不存在的 menuId 会被静默忽略。
-   */
+  /** 覆盖式保存角色的菜单/按钮授权（全量替换关联表），完成后刷新权限缓存版本。 */
   async assignMenus(id: number, dto: AssignMenusDto) {
     const role = await this.roleRepository.findOne({ where: { id }, relations: { menus: true } });
     if (!role) throw BusinessException.notFound('角色不存在');
+    if (new Set(dto.menuIds).size !== dto.menuIds.length) {
+      throw BusinessException.badRequest('菜单 ID 不可重复');
+    }
 
     const menus = dto.menuIds.length > 0 ? await this.menuRepository.findBy({ id: In(dto.menuIds) }) : [];
+    if (menus.length !== dto.menuIds.length) {
+      throw BusinessException.badRequest('存在无效的菜单 ID');
+    }
     role.menus = menus;
     await this.roleRepository.save(role);
     await this.permissionService.bumpVersion();

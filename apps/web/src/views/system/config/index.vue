@@ -53,7 +53,8 @@
           v-perms="'system:config:delete'"
           link
           type="danger"
-          :disabled="row.builtin === 1"
+          :disabled="row.builtin === 1 || deletingIds.has(row.id)"
+          :loading="deletingIds.has(row.id)"
           @click="handleDelete(row as SystemConfigItem)"
         >
           {{ t('common.delete') }}
@@ -183,7 +184,10 @@ const formRules = computed<FormRules>(() => ({
   configValue: [{ required: true, message: t('system.config.configValueRequired'), trigger: 'blur' }]
 }));
 
+let latestListRequest = 0;
+
 async function loadData(): Promise<void> {
+  const requestId = ++latestListRequest;
   loading.value = true;
   try {
     const data = await listConfigs({
@@ -191,10 +195,11 @@ async function loadData(): Promise<void> {
       pageSize: query.pageSize,
       keyword: query.keyword || undefined
     });
+    if (requestId !== latestListRequest) return;
     list.value = data.list;
     total.value = data.total;
   } finally {
-    loading.value = false;
+    if (requestId === latestListRequest) loading.value = false;
   }
 }
 
@@ -259,20 +264,28 @@ async function handleSubmit(): Promise<void> {
   }
 }
 
-/** 删除配置前二次确认；内置配置的删除按钮已在模板中禁用 */
+const deletingIds = reactive(new Set<number>());
+
+/** 删除配置前二次确认；pending 从确认框打开起生效，取消或失败后均释放 */
 async function handleDelete(row: SystemConfigItem): Promise<void> {
+  if (deletingIds.has(row.id)) return;
+  deletingIds.add(row.id);
   try {
-    await ElMessageBox.confirm(t('system.config.deleteConfirm', { name: row.name }), t('common.tip'), {
-      type: 'warning',
-      confirmButtonText: t('common.confirm'),
-      cancelButtonText: t('common.cancel')
-    });
-  } catch {
-    return;
+    try {
+      await ElMessageBox.confirm(t('system.config.deleteConfirm', { name: row.name }), t('common.tip'), {
+        type: 'warning',
+        confirmButtonText: t('common.confirm'),
+        cancelButtonText: t('common.cancel')
+      });
+    } catch {
+      return;
+    }
+    await deleteConfig(row.id);
+    ElMessage.success(t('common.deleteSuccess'));
+    await loadData();
+  } finally {
+    deletingIds.delete(row.id);
   }
-  await deleteConfig(row.id);
-  ElMessage.success(t('common.deleteSuccess'));
-  await loadData();
 }
 
 onMounted(loadData);

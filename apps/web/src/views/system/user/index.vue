@@ -51,7 +51,7 @@
           v-model="row.status"
           :active-value="1"
           :inactive-value="0"
-          :disabled="row.username === 'admin'"
+          :disabled="isProtectedUser(row as UserItem)"
           @change="handleStatusChange(row as UserItem)"
         />
       </template>
@@ -83,7 +83,8 @@
           v-perms="'system:user:delete'"
           link
           type="danger"
-          :disabled="row.username === 'admin' || row.id === userStore.profile?.user.id"
+          :disabled="isProtectedUser(row as UserItem) || deletingIds.has(row.id)"
+          :loading="deletingIds.has(row.id)"
           @click="handleDelete(row as UserItem)"
         >
           {{ t('common.delete') }}
@@ -119,16 +120,6 @@
         <el-form-item :label="t('system.user.nickname')" prop="nickname">
           <el-input v-model="form.nickname" :placeholder="t('system.user.nicknamePlaceholder')" />
         </el-form-item>
-        <el-form-item :label="t('system.user.roles')" prop="roleIds">
-          <el-select
-            v-model="form.roleIds"
-            multiple
-            :placeholder="t('system.user.rolesPlaceholder')"
-            style="width: 100%"
-          >
-            <el-option v-for="role in roleOptions" :key="role.id" :label="role.name" :value="role.id" />
-          </el-select>
-        </el-form-item>
         <el-form-item :label="t('profile.email')" prop="email">
           <el-input v-model="form.email" :placeholder="t('common.optional')" />
         </el-form-item>
@@ -138,7 +129,7 @@
         <el-form-item :label="t('common.status')">
           <el-radio-group v-model="form.status">
             <el-radio :value="1">{{ t('common.enabled') }}</el-radio>
-            <el-radio :value="0">{{ t('common.disabled') }}</el-radio>
+            <el-radio :value="0" :disabled="editingProtected">{{ t('common.disabled') }}</el-radio>
           </el-radio-group>
         </el-form-item>
         <el-form-item :label="t('common.remark')">
@@ -274,8 +265,7 @@ const form = reactive({
   email: '',
   phone: '',
   status: 1,
-  remark: '',
-  roleIds: [] as number[]
+  remark: ''
 });
 
 const dialogTitle = computed(() =>
@@ -309,7 +299,22 @@ const passwordRules = computed<FormRules>(() => ({
   ]
 }));
 
+const deletingIds = reactive(new Set<number>());
+let listRequestId = 0;
+let rolesRequestId = 0;
+
+function isProtectedUser(row: Pick<UserItem, 'id' | 'username'>): boolean {
+  const currentUser = userStore.profile?.user;
+  return row.username === 'admin' || row.id === currentUser?.id || row.username === currentUser?.username;
+}
+
+const editingProtected = computed(() => {
+  const id = editingId.value;
+  return id !== null && isProtectedUser({ id, username: form.username });
+});
+
 async function loadData(): Promise<void> {
+  const requestId = ++listRequestId;
   loading.value = true;
   try {
     const data = await listUsers({
@@ -318,15 +323,18 @@ async function loadData(): Promise<void> {
       keyword: query.keyword || undefined,
       status: query.status
     });
+    if (requestId !== listRequestId) return;
     list.value = data.list;
     total.value = data.total;
   } finally {
-    loading.value = false;
+    if (requestId === listRequestId) loading.value = false;
   }
 }
 
 async function loadRoles(): Promise<void> {
-  roleOptions.value = await listAllRoles();
+  const requestId = ++rolesRequestId;
+  const roles = await listAllRoles();
+  if (requestId === rolesRequestId) roleOptions.value = roles;
 }
 
 function handleSearch(): void {
@@ -349,8 +357,7 @@ function resetForm(): void {
     email: '',
     phone: '',
     status: 1,
-    remark: '',
-    roleIds: []
+    remark: ''
   });
 }
 
@@ -369,8 +376,7 @@ function openEdit(row: UserItem): void {
     email: row.email,
     phone: row.phone,
     status: row.status,
-    remark: row.remark,
-    roleIds: row.roles?.map((role) => role.id) ?? []
+    remark: row.remark
   });
   dialogVisible.value = true;
 }
@@ -390,8 +396,7 @@ async function handleSubmit(): Promise<void> {
         email: form.email,
         phone: form.phone,
         status: form.status,
-        remark: form.remark,
-        roleIds: form.roleIds
+        remark: form.remark
       });
       ElMessage.success(t('common.updateSuccess'));
     } else {
@@ -402,8 +407,7 @@ async function handleSubmit(): Promise<void> {
         email: form.email,
         phone: form.phone,
         status: form.status,
-        remark: form.remark,
-        roleIds: form.roleIds
+        remark: form.remark
       });
       ElMessage.success(t('common.createSuccess'));
     }
@@ -416,6 +420,10 @@ async function handleSubmit(): Promise<void> {
 
 /** 行内开关变更后立即保存；接口失败时把本地状态翻转回去，避免界面与后端不一致 */
 async function handleStatusChange(row: UserItem): Promise<void> {
+  if (isProtectedUser(row) && row.status === 0) {
+    row.status = 1;
+    return;
+  }
   try {
     await updateUser(row.id, { status: row.status });
     ElMessage.success(row.status === 1 ? t('common.statusEnabled') : t('common.statusDisabled'));
@@ -468,18 +476,24 @@ async function handleResetPassword(): Promise<void> {
 
 /** 删除用户前二次确认；内置 admin 与当前账号的删除按钮已在模板中禁用 */
 async function handleDelete(row: UserItem): Promise<void> {
+  if (isProtectedUser(row) || deletingIds.has(row.id)) return;
+  deletingIds.add(row.id);
   try {
-    await ElMessageBox.confirm(t('system.user.deleteConfirm', { name: row.username }), t('common.tip'), {
-      type: 'warning',
-      confirmButtonText: t('common.confirm'),
-      cancelButtonText: t('common.cancel')
-    });
-  } catch {
-    return;
+    try {
+      await ElMessageBox.confirm(t('system.user.deleteConfirm', { name: row.username }), t('common.tip'), {
+        type: 'warning',
+        confirmButtonText: t('common.confirm'),
+        cancelButtonText: t('common.cancel')
+      });
+    } catch {
+      return;
+    }
+    await deleteUser(row.id);
+    ElMessage.success(t('common.deleteSuccess'));
+    await loadData();
+  } finally {
+    deletingIds.delete(row.id);
   }
-  await deleteUser(row.id);
-  ElMessage.success(t('common.deleteSuccess'));
-  await loadData();
 }
 
 onMounted(async () => {

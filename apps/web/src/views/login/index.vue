@@ -54,7 +54,7 @@
               :prefix-icon="Lock"
             />
           </el-form-item>
-          <el-form-item v-if="captcha.enabled" prop="captchaCode">
+          <el-form-item v-if="captcha.enabled && captchaStatus !== 'error'" prop="captchaCode">
             <div class="login-captcha">
               <el-input
                 v-model="form.captchaCode"
@@ -70,6 +70,11 @@
                 @click="loadCaptcha"
               />
             </div>
+          </el-form-item>
+          <el-form-item v-else-if="captchaStatus === 'loading' || captchaStatus === 'error'">
+            <el-button type="primary" link :loading="captchaStatus === 'loading'" @click="loadCaptcha">
+              {{ t('login.captchaRefresh') }}
+            </el-button>
           </el-form-item>
 
           <el-button class="login-submit" type="primary" :loading="loading" @click="handleSubmit">
@@ -119,6 +124,8 @@ const userStore = useUserStore();
 const formRef = ref<FormInstance>();
 const loading = ref(false);
 const captcha = reactive<CaptchaResult>({ enabled: false, captchaId: '', img: '' });
+const captchaStatus = ref<'loading' | 'ready' | 'disabled' | 'error'>('loading');
+let latestCaptchaRequest = 0;
 
 const form = reactive({
   username: 'admin',
@@ -137,21 +144,39 @@ function handleLocaleChange(locale: AppLocale): void {
   appStore.setLocale(locale);
 }
 
-/** 拉取验证码配置与图片：后端关闭验证码时 enabled 为 false；刷新后必须清空已输入的验证码 */
+/** 拉取验证码配置与图片：明确区分后端关闭与请求失败，失败后保留可点击的重试入口 */
 async function loadCaptcha(): Promise<void> {
+  const requestId = ++latestCaptchaRequest;
+  captchaStatus.value = 'loading';
+  form.captchaCode = '';
   try {
     const data = await getCaptcha();
+    if (requestId !== latestCaptchaRequest) return;
     Object.assign(captcha, data);
-    form.captchaCode = '';
+    captchaStatus.value = data.enabled ? 'ready' : 'disabled';
   } catch {
-    // 验证码开启失败时允许继续尝试（后端会返回具体原因）
+    if (requestId !== latestCaptchaRequest) return;
+    Object.assign(captcha, { enabled: false, captchaId: '', img: '' });
+    captchaStatus.value = 'error';
   }
+}
+
+function resolveRedirect(redirect: unknown): string {
+  if (typeof redirect !== 'string' || !redirect.startsWith('/') || redirect.startsWith('//')) return '/';
+  const pathEnd = redirect.search(/[?#]/);
+  const pathname = pathEnd === -1 ? redirect : redirect.slice(0, pathEnd);
+  if (pathname === '/login' || pathname.startsWith('/login/')) return '/';
+  return redirect;
 }
 
 async function handleSubmit(): Promise<void> {
   if (!formRef.value) return;
   const valid = await formRef.value.validate().catch(() => false);
   if (!valid) return;
+  if (captchaStatus.value !== 'disabled' && (captchaStatus.value !== 'ready' || !captcha.captchaId)) {
+    ElMessage.warning(t('login.captchaRefresh'));
+    return;
+  }
 
   loading.value = true;
   try {
@@ -162,12 +187,11 @@ async function handleSubmit(): Promise<void> {
       captchaCode: captcha.enabled ? form.captchaCode : undefined
     });
     ElMessage.success(t('login.loginSuccess'));
-    // 未登录被路由守卫拦截时会附带 redirect 查询参数，登录后回到原目标页
-    const redirect = (route.query.redirect as string) || '/';
-    await router.replace(redirect);
+    // 未登录被路由守卫拦截时会附带 redirect 查询参数，仅接受站内路径并避免回跳登录页
+    await router.replace(resolveRedirect(route.query.redirect));
   } catch {
     // 错误提示已在请求拦截器统一处理，这里只需刷新验证码
-    if (captcha.enabled) await loadCaptcha();
+    if (captchaStatus.value === 'ready') await loadCaptcha();
   } finally {
     loading.value = false;
   }

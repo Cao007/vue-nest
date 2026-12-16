@@ -30,7 +30,8 @@ let waiters: Array<(token: string | null) => void> = [];
 function redirectToLogin(): void {
   clearTokens();
   if (!window.location.pathname.endsWith('/login')) {
-    window.location.href = '/login';
+    const redirect = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    window.location.href = `/login?redirect=${encodeURIComponent(redirect)}`;
   }
 }
 
@@ -43,12 +44,16 @@ async function refreshAccessToken(): Promise<string | null> {
     const { data } = await axios.post<ApiResponse<TokenPairLike>>(`${baseURL}/auth/refresh`, {
       refreshToken
     });
-    if (data.code !== BusinessCode.SUCCESS || !data.data) return null;
-    setTokens(data.data.accessToken, data.data.refreshToken);
-    return data.data.accessToken;
+    if (data.code === BusinessCode.SUCCESS && data.data) {
+      setTokens(data.data.accessToken, data.data.refreshToken);
+      return data.data.accessToken;
+    }
   } catch {
-    return null;
+    // 下方统一检查是否已由其他标签页完成轮换
   }
+
+  // 多标签页可能同时使用旧 refresh token；失败方复用已轮换的新 access token，避免误退出新会话
+  return getRefreshToken() !== refreshToken ? getAccessToken() || null : null;
 }
 
 interface TokenPairLike {

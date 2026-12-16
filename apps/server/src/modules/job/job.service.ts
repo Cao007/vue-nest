@@ -5,7 +5,7 @@ import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
-import { CronJob } from 'cron';
+import { parseExpression } from 'cron-parser';
 import { Repository } from 'typeorm';
 import { CreateJobDto, QueryJobDto, UpdateJobDto } from './dto/job.dto';
 import { SysJob } from './entities/job.entity';
@@ -92,8 +92,12 @@ export class JobService implements OnApplicationBootstrap {
     const job = await this.jobRepository.findOne({ where: { id } });
     if (!job) throw BusinessException.notFound('任务不存在');
 
-    await this.unschedule(id);
     await this.jobRepository.remove(job);
+    try {
+      await this.unschedule(id);
+    } catch (error) {
+      this.logger.warn(`任务 ${job.name} 已删除，但 Redis 调度器清理失败：${(error as Error).message}`);
+    }
     return { success: true };
   }
 
@@ -138,19 +142,15 @@ export class JobService implements OnApplicationBootstrap {
 
   /** 注册或更新任务调度器：同一 id 重复 upsert 是幂等的，多实例启动不会产生重复调度 */
   private async schedule(job: SysJob): Promise<void> {
-    try {
-      await this.queue.upsertJobScheduler(
-        `${JOB_SCHEDULER_PREFIX}${job.id}`,
-        { pattern: job.cron },
-        {
-          name: 'run',
-          data: { jobId: job.id },
-          opts: { removeOnComplete: true, removeOnFail: 100 }
-        }
-      );
-    } catch (error) {
-      this.logger.warn(`任务 ${job.name} 调度注册失败：${(error as Error).message}`);
-    }
+    await this.queue.upsertJobScheduler(
+      `${JOB_SCHEDULER_PREFIX}${job.id}`,
+      { pattern: job.cron },
+      {
+        name: 'run',
+        data: { jobId: job.id },
+        opts: { removeOnComplete: true, removeOnFail: 100 }
+      }
+    );
   }
 
   private async unschedule(id: number): Promise<void> {
@@ -162,11 +162,10 @@ export class JobService implements OnApplicationBootstrap {
     await this.queue.add('run', { jobId: id }, { removeOnComplete: true, removeOnFail: 100 });
   }
 
-  /** 通过构造 CronJob 校验 6 段表达式语法（秒 分 时 日 月 周），非法统一转 400 */
+  /** 使用与 BullMQ 相同的 cron-parser 校验表达式（秒 分 时 日 月 周），非法统一转 400 */
   private assertCron(expression: string): void {
     try {
-      // 仅做语法校验，不启动
-      new CronJob(expression, () => undefined);
+      parseExpression(expression);
     } catch {
       throw BusinessException.badRequest('Cron 表达式不合法，示例：0 0 2 * * *');
     }

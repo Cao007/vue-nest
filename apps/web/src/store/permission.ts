@@ -1,5 +1,5 @@
 import type { MenuItem, ProfileResult } from '@/api/types';
-import { buildDynamicRoutes } from '@/router/dynamic';
+import { buildDynamicRoutes, findFirstPagePath } from '@/router/dynamic';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
@@ -15,6 +15,7 @@ export const usePermissionStore = defineStore('permission', () => {
   const permissions = ref<string[]>([]);
   const isSuperAdmin = ref(false);
   const loaded = ref(false);
+  const homePath = ref('');
 
   const permissionSet = computed(() => new Set(permissions.value));
 
@@ -29,6 +30,7 @@ export const usePermissionStore = defineStore('permission', () => {
     menus.value = profile.menus ?? [];
     permissions.value = profile.permissions ?? [];
     isSuperAdmin.value = profile.isSuperAdmin;
+    homePath.value = findFirstPagePath(menus.value, true) || findFirstPagePath(menus.value);
     routes.value = buildDynamicRoutes(menus.value);
     loaded.value = true;
   }
@@ -39,7 +41,8 @@ export const usePermissionStore = defineStore('permission', () => {
     permissions.value = [];
     isSuperAdmin.value = false;
     loaded.value = false;
+    homePath.value = '';
   }
 
-  return { menus, routes, permissions, isSuperAdmin, loaded, hasPermission, setProfile, reset };
+  return { menus, routes, permissions, isSuperAdmin, loaded, homePath, hasPermission, setProfile, reset };
 });

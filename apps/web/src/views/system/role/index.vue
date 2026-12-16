@@ -44,6 +44,7 @@
           v-model="row.status"
           :active-value="1"
           :inactive-value="0"
+          :disabled="row.code === 'super_admin'"
           @change="handleStatusChange(row as RoleItem)"
         />
       </template>
@@ -62,7 +63,14 @@
         >
           {{ t('system.role.assignMenu') }}
         </el-button>
-        <el-button v-perms="'system:role:delete'" link type="danger" @click="handleDelete(row as RoleItem)">
+        <el-button
+          v-perms="'system:role:delete'"
+          link
+          type="danger"
+          :disabled="deletingIds.has(row.id)"
+          :loading="deletingIds.has(row.id)"
+          @click="handleDelete(row as RoleItem)"
+        >
           {{ t('common.delete') }}
         </el-button>
       </template>
@@ -132,7 +140,7 @@
       </el-tree>
       <template #footer>
         <el-button @click="menuDrawerVisible = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleAssignMenu">
+        <el-button type="primary" :disabled="menuLoading" :loading="submitting" @click="handleAssignMenu">
           {{ t('common.save') }}
         </el-button>
       </template>
@@ -153,7 +161,7 @@ import { formatDateTime } from '@/utils/format';
 import { translateMenuTitle } from '@/utils/i18n';
 import { Plus, Refresh, Search } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type TreeInstance } from 'element-plus';
-import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 defineOptions({ name: 'SystemRolePage' });
@@ -229,8 +237,20 @@ const currentRow = ref<RoleItem | null>(null);
 const menuTree = ref<MenuItem[]>([]);
 const menuTreeRef = ref<TreeInstance>();
 const treeProps = { label: 'name', children: 'children' };
+const deletingIds = reactive(new Set<number>());
+let listRequestId = 0;
+let menuRequestId = 0;
+
+watch(menuDrawerVisible, (visible) => {
+  if (!visible) {
+    // 关闭后立即作废旧回显，避免慢响应写入下一次打开的角色
+    menuRequestId++;
+    menuLoading.value = false;
+  }
+});
 
 async function loadData(): Promise<void> {
+  const requestId = ++listRequestId;
   loading.value = true;
   try {
     const data = await listRoles({
@@ -239,10 +259,11 @@ async function loadData(): Promise<void> {
       keyword: query.keyword || undefined,
       status: query.status
     });
+    if (requestId !== listRequestId) return;
     list.value = data.list;
     total.value = data.total;
   } finally {
-    loading.value = false;
+    if (requestId === listRequestId) loading.value = false;
   }
 }
 
@@ -310,6 +331,10 @@ async function handleSubmit(): Promise<void> {
 
 /** 行内开关变更后立即保存；接口失败时把本地状态翻转回去，避免界面与后端不一致 */
 async function handleStatusChange(row: RoleItem): Promise<void> {
+  if (row.code === 'super_admin' && row.status === 0) {
+    row.status = 1;
+    return;
+  }
   try {
     await updateRole(row.id, { name: row.name, code: row.code, status: row.status });
     ElMessage.success(row.status === 1 ? t('common.statusEnabled') : t('common.statusDisabled'));
@@ -318,19 +343,47 @@ async function handleStatusChange(row: RoleItem): Promise<void> {
   }
 }
 
+function isMenuRequestCurrent(requestId: number, roleId: number): boolean {
+  return requestId === menuRequestId && menuDrawerVisible.value && currentRow.value?.id === roleId;
+}
+
+/** 仅回显叶子节点，父级由树组件根据子级自动计算全选/半选，避免父 ID 展开为整棵子树授权 */
+function filterLeafIds(nodes: MenuItem[], checkedIds: Set<number>): number[] {
+  return nodes.reduce<number[]>((leafIds, node) => {
+    if (node.children?.length) {
+      leafIds.push(...filterLeafIds(node.children, checkedIds));
+    } else if (checkedIds.has(node.id)) {
+      leafIds.push(node.id);
+    }
+    return leafIds;
+  }, []);
+}
+
 /** 打开权限分配抽屉：菜单树全局只请求一次，再回显当前角色已有的菜单权限 */
 async function openAssignMenu(row: RoleItem): Promise<void> {
+  const requestId = ++menuRequestId;
   currentRow.value = row;
   menuDrawerVisible.value = true;
-
   menuLoading.value = true;
+
   try {
-    if (!menuTree.value.length) menuTree.value = await getMenuTree();
-    const checkedIds = await getRoleMenuIds(row.id);
     await nextTick();
-    menuTreeRef.value?.setCheckedKeys(checkedIds);
+    if (!isMenuRequestCurrent(requestId, row.id)) return;
+    menuTreeRef.value?.setCheckedKeys([]);
+
+    const [tree, checkedIds] = await Promise.all([
+      menuTree.value.length ? Promise.resolve(menuTree.value) : getMenuTree(),
+      getRoleMenuIds(row.id)
+    ]);
+    if (!isMenuRequestCurrent(requestId, row.id)) return;
+    if (!menuTree.value.length) menuTree.value = tree;
+
+    const leafIds = filterLeafIds(menuTree.value, new Set(checkedIds));
+    await nextTick();
+    if (!isMenuRequestCurrent(requestId, row.id)) return;
+    menuTreeRef.value?.setCheckedKeys(leafIds);
   } finally {
-    menuLoading.value = false;
+    if (isMenuRequestCurrent(requestId, row.id)) menuLoading.value = false;
   }
 }
 
@@ -354,18 +407,24 @@ async function handleAssignMenu(): Promise<void> {
 
 /** 删除角色前二次确认 */
 async function handleDelete(row: RoleItem): Promise<void> {
+  if (deletingIds.has(row.id)) return;
+  deletingIds.add(row.id);
   try {
-    await ElMessageBox.confirm(t('system.role.deleteConfirm', { name: row.name }), t('common.tip'), {
-      type: 'warning',
-      confirmButtonText: t('common.confirm'),
-      cancelButtonText: t('common.cancel')
-    });
-  } catch {
-    return;
+    try {
+      await ElMessageBox.confirm(t('system.role.deleteConfirm', { name: row.name }), t('common.tip'), {
+        type: 'warning',
+        confirmButtonText: t('common.confirm'),
+        cancelButtonText: t('common.cancel')
+      });
+    } catch {
+      return;
+    }
+    await deleteRole(row.id);
+    ElMessage.success(t('common.deleteSuccess'));
+    await loadData();
+  } finally {
+    deletingIds.delete(row.id);
   }
-  await deleteRole(row.id);
-  ElMessage.success(t('common.deleteSuccess'));
-  await loadData();
 }
 
 onMounted(loadData);

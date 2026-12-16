@@ -16,6 +16,9 @@ export const useUserStore = defineStore('user', () => {
 
   async function login(params: LoginParams): Promise<void> {
     const data = await loginApi(params);
+    // 先移除旧凭证以通知其他标签页切换账号，再清理本会话页签及 KeepAlive 缓存
+    clearTokens();
+    useTagsViewStore().reset();
     setTokens(data.accessToken, data.refreshToken);
   }
 

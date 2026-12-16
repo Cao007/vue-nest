@@ -33,9 +33,16 @@ export class JobProcessor extends WorkerHost {
     }
 
     let params: Record<string, unknown> = {};
-    if (record.params) {
+    if (typeof record.params !== 'string') {
+      this.logger.warn(`任务 ${record.name} 的参数为空或类型非法，将按空参数执行`);
+    } else if (record.params.trim()) {
       try {
-        params = JSON.parse(record.params) as Record<string, unknown>;
+        const parsed: unknown = JSON.parse(record.params);
+        if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          params = parsed as Record<string, unknown>;
+        } else {
+          this.logger.warn(`任务 ${record.name} 的参数不是非数组的 JSON 对象，将按空参数执行`);
+        }
       } catch {
         this.logger.warn(`任务 ${record.name} 的参数不是合法 JSON，将按空参数执行`);
       }

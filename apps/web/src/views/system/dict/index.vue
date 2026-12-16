@@ -72,6 +72,8 @@
             v-perms="'system:dict:delete'"
             link
             type="danger"
+            :disabled="deletingTypeIds.has(row.id)"
+            :loading="deletingTypeIds.has(row.id)"
             @click.stop="handleTypeDelete(row as DictTypeItem)"
           >
             {{ t('common.delete') }}
@@ -136,6 +138,8 @@
               v-perms="'system:dict:delete'"
               link
               type="danger"
+              :disabled="deletingItemIds.has(row.id)"
+              :loading="deletingItemIds.has(row.id)"
               @click="handleItemDelete(row as DictItemEntry)"
             >
               {{ t('common.delete') }}
@@ -181,7 +185,7 @@
     <el-dialog v-model="itemDialogVisible" :title="itemDialogTitle" width="520px" destroy-on-close>
       <el-form ref="itemFormRef" :model="itemForm" :rules="itemRules" label-width="120px">
         <el-form-item :label="t('system.dict.itemType')">
-          <span>{{ selectedType?.name }} ({{ selectedType?.code }})</span>
+          <span>{{ itemDialogType?.name }} ({{ itemDialogType?.code }})</span>
         </el-form-item>
         <el-form-item :label="t('system.dict.label')" prop="label">
           <el-input v-model="itemForm.label" :placeholder="t('system.dict.labelPlaceholder')" />
@@ -349,6 +353,8 @@ const typeRules = computed<FormRules>(() => ({
 
 const itemDialogVisible = ref(false);
 const editingItemId = ref<number | null>(null);
+const itemDialogTypeId = ref<number | null>(null);
+const itemDialogType = ref<DictTypeItem | null>(null);
 const itemFormRef = ref<FormInstance>();
 const itemForm = reactive({
   label: '',
@@ -368,13 +374,26 @@ const itemRules = computed<FormRules>(() => ({
   value: [{ required: true, message: t('system.dict.valueRequired'), trigger: 'blur' }]
 }));
 
+const deletingTypeIds = reactive(new Set<number>());
+const deletingItemIds = reactive(new Set<number>());
+let typeRequestId = 0;
+let itemRequestId = 0;
+
 /** 数据库中的 tagType 为自由字符串，只放行 Element Plus 支持的标签类型，其余兜底为 info */
 function tagTypeOf(value: string): TagType {
   const allowed: TagType[] = ['primary', 'success', 'info', 'warning', 'danger'];
   return allowed.includes(value as TagType) ? (value as TagType) : 'info';
 }
 
+function clearSelectedType(): void {
+  selectedType.value = null;
+  items.value = [];
+  itemRequestId++;
+  itemLoading.value = false;
+}
+
 async function loadTypes(): Promise<void> {
+  const requestId = ++typeRequestId;
   typeLoading.value = true;
   try {
     const data = await listDictTypes({
@@ -383,21 +402,37 @@ async function loadTypes(): Promise<void> {
       keyword: query.keyword || undefined,
       status: query.status
     });
+    if (requestId !== typeRequestId) return;
     types.value = data.list;
     total.value = data.total;
+
+    if (selectedType.value) {
+      const latestSelected = data.list.find((type) => type.id === selectedType.value?.id);
+      if (latestSelected) selectedType.value = latestSelected;
+      else clearSelectedType();
+    }
   } finally {
-    typeLoading.value = false;
+    if (requestId === typeRequestId) typeLoading.value = false;
   }
 }
 
 async function loadItems(): Promise<void> {
-  if (!selectedType.value) return;
+  const typeId = selectedType.value?.id;
+  if (typeId === undefined) {
+    itemRequestId++;
+    items.value = [];
+    itemLoading.value = false;
+    return;
+  }
+
+  const requestId = ++itemRequestId;
   itemLoading.value = true;
   try {
-    const data = await listDictItems(selectedType.value.id);
+    const data = await listDictItems(typeId);
+    if (requestId !== itemRequestId || selectedType.value?.id !== typeId) return;
     items.value = data.items;
   } finally {
-    itemLoading.value = false;
+    if (requestId === itemRequestId) itemLoading.value = false;
   }
 }
 
@@ -417,6 +452,7 @@ function handleReset(): void {
 // 点击左侧类型行时切换右侧字典项的数据源
 async function handleSelectType(row: DictTypeItem): Promise<void> {
   selectedType.value = row;
+  items.value = [];
   await loadItems();
 }
 
@@ -470,33 +506,43 @@ async function handleTypeSubmit(): Promise<void> {
 
 /** 删除字典类型前二次确认；若删除的是当前选中类型，同时清空右侧选中态与字典项 */
 async function handleTypeDelete(row: DictTypeItem): Promise<void> {
+  if (deletingTypeIds.has(row.id)) return;
+  deletingTypeIds.add(row.id);
   try {
-    await ElMessageBox.confirm(t('system.dict.typeDeleteConfirm', { name: row.name }), t('common.tip'), {
-      type: 'warning',
-      confirmButtonText: t('common.confirm'),
-      cancelButtonText: t('common.cancel')
-    });
-  } catch {
-    return;
+    try {
+      await ElMessageBox.confirm(t('system.dict.typeDeleteConfirm', { name: row.name }), t('common.tip'), {
+        type: 'warning',
+        confirmButtonText: t('common.confirm'),
+        cancelButtonText: t('common.cancel')
+      });
+    } catch {
+      return;
+    }
+    await deleteDictType(row.id);
+    ElMessage.success(t('common.deleteSuccess'));
+    dictStore.clear();
+    if (selectedType.value?.id === row.id) clearSelectedType();
+    await loadTypes();
+  } finally {
+    deletingTypeIds.delete(row.id);
   }
-  await deleteDictType(row.id);
-  ElMessage.success(t('common.deleteSuccess'));
-  dictStore.clear();
-  if (selectedType.value?.id === row.id) {
-    selectedType.value = null;
-    items.value = [];
-  }
-  await loadTypes();
 }
 
 function openItemCreate(): void {
+  if (!selectedType.value) return;
   editingItemId.value = null;
+  itemDialogTypeId.value = selectedType.value.id;
+  itemDialogType.value = selectedType.value;
   Object.assign(itemForm, { label: '', value: '', sort: 0, tagType: '', status: 1, remark: '' });
   itemDialogVisible.value = true;
 }
 
 function openItemEdit(row: DictItemEntry): void {
   editingItemId.value = row.id;
+  itemDialogTypeId.value = row.typeId;
+  itemDialogType.value =
+    types.value.find((type) => type.id === row.typeId) ??
+    (selectedType.value?.id === row.typeId ? selectedType.value : null);
   Object.assign(itemForm, {
     label: row.label,
     value: row.value,
@@ -509,14 +555,15 @@ function openItemEdit(row: DictItemEntry): void {
 }
 
 async function handleItemSubmit(): Promise<void> {
-  if (!itemFormRef.value || !selectedType.value) return;
+  const typeId = itemDialogTypeId.value;
+  if (!itemFormRef.value || typeId === null) return;
   const valid = await itemFormRef.value.validate().catch(() => false);
   if (!valid) return;
 
   submitting.value = true;
   try {
     const payload = {
-      typeId: selectedType.value.id,
+      typeId,
       label: itemForm.label,
       value: itemForm.value,
       sort: itemForm.sort,
@@ -541,19 +588,25 @@ async function handleItemSubmit(): Promise<void> {
 
 /** 删除字典项前二次确认，成功后清空缓存并刷新右侧列表 */
 async function handleItemDelete(row: DictItemEntry): Promise<void> {
+  if (deletingItemIds.has(row.id)) return;
+  deletingItemIds.add(row.id);
   try {
-    await ElMessageBox.confirm(t('system.dict.itemDeleteConfirm', { name: row.label }), t('common.tip'), {
-      type: 'warning',
-      confirmButtonText: t('common.confirm'),
-      cancelButtonText: t('common.cancel')
-    });
-  } catch {
-    return;
+    try {
+      await ElMessageBox.confirm(t('system.dict.itemDeleteConfirm', { name: row.label }), t('common.tip'), {
+        type: 'warning',
+        confirmButtonText: t('common.confirm'),
+        cancelButtonText: t('common.cancel')
+      });
+    } catch {
+      return;
+    }
+    await deleteDictItem(row.id);
+    ElMessage.success(t('common.deleteSuccess'));
+    dictStore.clear();
+    await loadItems();
+  } finally {
+    deletingItemIds.delete(row.id);
   }
-  await deleteDictItem(row.id);
-  ElMessage.success(t('common.deleteSuccess'));
-  dictStore.clear();
-  await loadItems();
 }
 
 onMounted(loadTypes);

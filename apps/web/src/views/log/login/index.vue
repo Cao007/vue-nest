@@ -128,7 +128,10 @@ const query = reactive({
 // 日期范围单独保存，请求时拆成 startTime/endTime 两个参数
 const dateRange = ref<[string, string] | null>(null);
 
+let latestListRequest = 0;
+
 async function loadData(): Promise<void> {
+  const requestId = ++latestListRequest;
   loading.value = true;
   try {
     const data = await listLoginLogs({
@@ -139,10 +142,11 @@ async function loadData(): Promise<void> {
       startTime: dateRange.value?.[0],
       endTime: dateRange.value?.[1]
     });
+    if (requestId !== latestListRequest) return;
     list.value = data.list;
     total.value = data.total;
   } finally {
-    loading.value = false;
+    if (requestId === latestListRequest) loading.value = false;
   }
 }
 

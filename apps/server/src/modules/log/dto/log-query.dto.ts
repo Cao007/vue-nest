@@ -2,7 +2,7 @@
 import { PageQueryDto } from '@/common/dto/page.dto';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Matches } from 'class-validator';
 
 export class OperationLogQueryDto extends PageQueryDto {
   @ApiPropertyOptional({ description: '操作人账号，模糊匹配' })
@@ -25,11 +25,17 @@ export class OperationLogQueryDto extends PageQueryDto {
   @ApiPropertyOptional({ description: '开始时间，格式 YYYY-MM-DD HH:mm:ss' })
   @IsOptional()
   @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/, {
+    message: 'startTime 格式必须为 YYYY-MM-DD HH:mm:ss'
+  })
   startTime?: string;
 
   @ApiPropertyOptional({ description: '结束时间，格式 YYYY-MM-DD HH:mm:ss' })
   @IsOptional()
   @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/, {
+    message: 'endTime 格式必须为 YYYY-MM-DD HH:mm:ss'
+  })
   endTime?: string;
 }
 
@@ -46,13 +52,19 @@ export class LoginLogQueryDto extends PageQueryDto {
   @IsIn([0, 1], { message: 'status 只能为 0 或 1' })
   status?: number;
 
-  @ApiPropertyOptional({ description: '开始时间' })
+  @ApiPropertyOptional({ description: '开始时间，格式 YYYY-MM-DD HH:mm:ss' })
   @IsOptional()
   @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/, {
+    message: 'startTime 格式必须为 YYYY-MM-DD HH:mm:ss'
+  })
   startTime?: string;
 
-  @ApiPropertyOptional({ description: '结束时间' })
+  @ApiPropertyOptional({ description: '结束时间，格式 YYYY-MM-DD HH:mm:ss' })
   @IsOptional()
   @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/, {
+    message: 'endTime 格式必须为 YYYY-MM-DD HH:mm:ss'
+  })
   endTime?: string;
 }

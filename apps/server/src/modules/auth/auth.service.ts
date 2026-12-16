@@ -1,5 +1,6 @@
 import { BusinessCode } from '@admin/shared';
 import { BusinessException } from '@/common/exceptions/business.exception';
+import type { JwtPayload } from '@/common/types/auth-user.type';
 import { CacheKey } from '@/common/utils/cache-key';
 import { parseDurationToSeconds } from '@/common/utils/duration.util';
 import { getClientIp, getUserAgent } from '@/common/utils/request.util';
@@ -78,11 +79,16 @@ export class AuthService {
       );
     }
 
-    // 每次登录生成新 sessionId 覆盖 Redis 中的旧会话，实现同账号单点登录（后登录踢掉先登录）
+    // 每次登录生成新 sid 与 refresh jti，覆盖旧会话，实现同账号单点登录
     const sessionId = randomUUID();
-    const tokens = await this.issueTokens(user, sessionId);
-    // 会话 TTL 与 refreshToken 一致，refreshToken 失效则整体登录态失效
-    await this.redisService.set(CacheKey.session(user.id), sessionId, this.refreshTtlSeconds());
+    const refreshJti = randomUUID();
+    const tokens = await this.issueTokens(user, sessionId, refreshJti);
+    // 仅保存会话标识与当前 refresh jti，不保存 token 明文；TTL 与 refreshToken 一致
+    await this.redisService.set(
+      CacheKey.session(user.id),
+      `${sessionId}:${refreshJti}`,
+      this.refreshTtlSeconds()
+    );
 
     await this.userRepository.update(user.id, { lastLoginAt: new Date(), lastLoginIp: ip });
     await this.logService.recordLogin({
@@ -105,22 +111,24 @@ export class AuthService {
   }
 
   async refresh(dto: RefreshTokenDto): Promise<TokenPair> {
-    let payload: { sub: number; sid: string; type: string };
+    let payload: JwtPayload;
     try {
-      payload = await this.jwtService.verifyAsync(dto.refreshToken, {
+      payload = await this.jwtService.verifyAsync<JwtPayload>(dto.refreshToken, {
         secret: this.configService.getOrThrow<string>('jwt.refreshSecret')
       });
     } catch {
       throw new UnauthorizedException('刷新令牌已失效，请重新登录');
     }
 
-    if (payload.type !== 'refresh' || !payload.sub) {
+    if (
+      payload.type !== 'refresh' ||
+      !payload.sub ||
+      typeof payload.sid !== 'string' ||
+      !payload.sid ||
+      typeof payload.jti !== 'string' ||
+      !payload.jti
+    ) {
       throw new UnauthorizedException('无效的刷新令牌');
-    }
-
-    const sessionId = await this.redisService.get(CacheKey.session(payload.sub));
-    if (!sessionId || sessionId !== payload.sid) {
-      throw new UnauthorizedException('登录状态已失效，请重新登录');
     }
 
     const user = await this.userRepository.findOne({ where: { id: payload.sub } });
@@ -128,9 +136,20 @@ export class AuthService {
       throw new UnauthorizedException('账号不存在或已被禁用');
     }
 
-    const tokens = await this.issueTokens(user, payload.sid);
-    // 滑动续期：只要仍在活跃使用，会话与 refreshToken 同步延长
-    await this.redisService.set(CacheKey.session(user.id), payload.sid, this.refreshTtlSeconds());
+    const refreshJti = randomUUID();
+    const tokens = await this.issueTokens(user, payload.sid, refreshJti);
+    // Lua 原子比较并替换使 refresh token 只能使用一次；旧值重放或 logout/改密中途 DEL 都会失败
+    const rotated = await this.redisService.compareAndSet(
+      CacheKey.session(user.id),
+      `${payload.sid}:${payload.jti}`,
+      `${payload.sid}:${refreshJti}`,
+      this.refreshTtlSeconds()
+    );
+    if (!rotated) {
+      throw new UnauthorizedException('登录状态已失效，请重新登录');
+    }
+
+    // 仅原子轮换成功才返回新双 token；sid 保持不变，同会话已签发的 access 仍可使用
     return tokens;
   }
 
@@ -190,9 +209,9 @@ export class AuthService {
 
   /**
    * 签发 access + refresh 双 token：使用不同密钥并带 type 字段区分，
-   * 守卫只认 access、刷新接口只认 refresh，防止两种 token 互相冒用。
+   * 守卫只认 access、刷新接口只认 refresh，refresh 额外携带唯一 jti 防止重放。
    */
-  private async issueTokens(user: SysUser, sessionId: string): Promise<TokenPair> {
+  private async issueTokens(user: SysUser, sessionId: string, refreshJti: string): Promise<TokenPair> {
     const accessSecret = this.configService.getOrThrow<string>('jwt.accessSecret');
     const refreshSecret = this.configService.getOrThrow<string>('jwt.refreshSecret');
     const accessExpiresIn = this.configService.get<string>('jwt.accessExpiresIn') ?? '2h';
@@ -209,7 +228,7 @@ export class AuthService {
         { secret: accessSecret, expiresIn: accessExpiresInSeconds }
       ),
       this.jwtService.signAsync(
-        { ...basePayload, type: 'refresh' },
+        { ...basePayload, type: 'refresh', jti: refreshJti },
         { secret: refreshSecret, expiresIn: refreshExpiresInSeconds }
       )
     ]);

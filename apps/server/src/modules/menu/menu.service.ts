@@ -36,23 +36,49 @@ export class MenuService {
   }
 
   async update(id: number, dto: UpdateMenuDto) {
-    const menu = await this.menuRepository.findOne({ where: { id } });
-    if (!menu) throw BusinessException.notFound('菜单不存在');
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const menuRepository = manager.getRepository(SysMenu);
+      // 锁定全部菜单行，串行化更新，避免并发调整父级时分别通过环检测后形成环
+      const all = await menuRepository
+        .createQueryBuilder('menu')
+        .setLock('pessimistic_write')
+        .orderBy('menu.id', 'ASC')
+        .getMany();
+      const menu = all.find((item) => item.id === id);
+      if (!menu) throw BusinessException.notFound('菜单不存在');
 
-    // 用合并后的完整数据校验必填项，避免修改类型后遗漏 path/component/permission
-    const nextType = dto.type ?? menu.type;
-    const merged = { ...menu, ...dto };
-    this.validateFields(nextType, merged);
+      const nextType = dto.type ?? menu.type;
+      const typeChanged = nextType !== menu.type;
+      const merged = { ...menu, ...dto };
+      if (typeChanged) {
+        if (nextType === 'button') {
+          if (all.some((item) => item.parentId === id)) {
+            throw BusinessException.business('带有子级的目录或页面不能改为按钮');
+          }
+          merged.path = '';
+          merged.component = '';
+          merged.redirect = '';
+        } else {
+          // 非按钮不保留按钮权限码；显式提交的权限码仍按入参保存
+          merged.permission = dto.permission ?? '';
+          if (nextType === 'dir') merged.component = '';
+          if (nextType === 'menu') merged.redirect = '';
+        }
+      }
 
-    // 调整父级时需校验父节点存在且不会形成环
-    if (dto.parentId !== undefined) {
-      if (dto.parentId === id) throw BusinessException.business('父级菜单不能是自己');
-      await this.assertParentExists(dto.parentId);
-      await this.assertNoCycle(id, dto.parentId);
-    }
+      // 用清理后的合并数据校验必填项，避免沿用新类型不再可见的旧字段
+      this.validateFields(nextType, merged);
 
-    Object.assign(menu, dto);
-    const saved = await this.menuRepository.save(menu);
+      // 0 是虚拟根；仅非 0 父级需要检查存在性、类型与祖先链
+      if (dto.parentId) {
+        if (dto.parentId === id) throw BusinessException.business('父级菜单不能是自己');
+        await this.assertParentExists(dto.parentId, all);
+        this.assertNoCycle(id, dto.parentId, all);
+      }
+
+      Object.assign(menu, merged);
+      return menuRepository.save(menu);
+    });
     await this.permissionService.bumpVersion();
     return saved;
   }
@@ -87,15 +113,16 @@ export class MenuService {
     }
   }
 
-  private async assertParentExists(parentId: number): Promise<void> {
-    const parent = await this.menuRepository.findOne({ where: { id: parentId } });
+  private async assertParentExists(parentId: number, all?: SysMenu[]): Promise<void> {
+    const parent = all
+      ? all.find((item) => item.id === parentId)
+      : await this.menuRepository.findOne({ where: { id: parentId } });
     if (!parent) throw BusinessException.badRequest('父级菜单不存在');
     if (parent.type === 'button') throw BusinessException.badRequest('按钮不能作为父级菜单');
   }
 
   /** 从新父节点向上回溯祖先链，防止把父级改成自己的子孙节点形成环 */
-  private async assertNoCycle(id: number, parentId: number): Promise<void> {
-    const all = await this.menuRepository.find();
+  private assertNoCycle(id: number, parentId: number, all: SysMenu[]): void {
     let cursor = all.find((item) => item.id === parentId);
     const visited = new Set<number>();
     while (cursor) {

@@ -27,6 +27,9 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const configService = app.get(ConfigService);
 
+  // 部署拓扑为单 Nginx 反向代理，只信任最近一跳，由 Express 解析客户端 IP
+  app.set('trust proxy', 1);
+
   const port = configService.get<number>('app.port') ?? 3000;
   const prefix = configService.get<string>('app.apiPrefix') ?? 'api';
   const uploadDir = resolve(process.cwd(), configService.get<string>('storage.uploadDir') ?? 'uploads');

@@ -11,7 +11,8 @@ import {
   IsOptional,
   IsString,
   MaxLength,
-  MinLength
+  MinLength,
+  ValidateIf
 } from 'class-validator';
 
 /** 用户管理入参 DTO：列表查询、新增/编辑（编辑不允许改密）、重置密码、分配角色 */
@@ -49,6 +50,7 @@ export class CreateUserDto {
   nickname?: string;
 
   @ApiPropertyOptional({ description: '邮箱' })
+  @ValidateIf((_, value) => value !== '')
   @IsOptional()
   @IsEmail({}, { message: '邮箱格式不正确' })
   email?: string;
@@ -62,6 +64,7 @@ export class CreateUserDto {
   @ApiPropertyOptional({ description: '头像地址' })
   @IsOptional()
   @IsString()
+  @MaxLength(255)
   avatar?: string;
 
   @ApiPropertyOptional({ description: '状态：1 启用 0 禁用', default: 1 })
@@ -75,14 +78,6 @@ export class CreateUserDto {
   @IsString()
   @MaxLength(255)
   remark?: string;
-
-  @ApiPropertyOptional({ description: '角色 ID 列表', type: [Number] })
-  @IsOptional()
-  @IsArray()
-  @ArrayUnique()
-  @Type(() => Number)
-  @IsInt({ each: true })
-  roleIds?: number[];
 }
 
 export class UpdateUserDto extends PartialType(OmitType(CreateUserDto, ['password'] as const)) {}

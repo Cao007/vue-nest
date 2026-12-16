@@ -60,12 +60,11 @@ export class UserService {
     const exists = await this.userRepository.exists({ where: { username: dto.username } });
     if (exists) throw BusinessException.conflict(`账号 ${dto.username} 已存在`);
 
-    const { roleIds, password, ...rest } = dto;
-    const roles = await this.resolveRoles(roleIds);
+    const { password, ...rest } = dto;
     const user = this.userRepository.create({
       ...rest,
       password: await hashPassword(password),
-      roles
+      roles: []
     });
     await this.userRepository.save(user);
     await this.permissionService.bumpVersion();
@@ -74,22 +73,34 @@ export class UserService {
     return this.toVO(created as SysUser);
   }
 
-  async update(id: number, dto: UpdateUserDto) {
-    const user = await this.userRepository.findOne({ where: { id } });
+  async update(id: number, dto: UpdateUserDto, currentUserId: number) {
+    const user = await this.userRepository.findOne({ where: { id }, relations: { roles: true } });
     if (!user) throw BusinessException.notFound('用户不存在');
 
-    const { roleIds, ...rest } = dto;
-    if (rest.username && rest.username !== user.username) {
-      const exists = await this.userRepository.exists({ where: { username: rest.username } });
-      if (exists) throw BusinessException.conflict(`账号 ${rest.username} 已存在`);
+    if (user.username === 'admin') {
+      if (dto.username && dto.username !== user.username) {
+        throw BusinessException.business('内置管理员账号不可改名');
+      }
+      if (dto.status === 0) {
+        throw BusinessException.business('内置管理员账号不可禁用');
+      }
     }
-    if (roleIds !== undefined) {
-      user.roles = await this.resolveRoles(roleIds);
+    if (id === currentUserId && dto.status === 0) {
+      throw BusinessException.business('不能禁用当前登录账号');
     }
-    Object.assign(user, rest);
+
+    if (dto.username && dto.username !== user.username) {
+      const exists = await this.userRepository.exists({ where: { username: dto.username } });
+      if (exists) throw BusinessException.conflict(`账号 ${dto.username} 已存在`);
+    }
+    if (dto.status === 0 && this.isActiveSuperAdmin(user)) {
+      await this.ensureOtherActiveSuperAdmin(id);
+    }
+
+    Object.assign(user, dto);
     await this.userRepository.save(user);
     // 禁用账号后立即清除会话，避免已签发的 accessToken 在有效期内继续访问
-    if (rest.status === 0) {
+    if (dto.status === 0) {
       await this.redisService.del(CacheKey.session(id));
     }
     await this.permissionService.bumpVersion();
@@ -119,9 +130,12 @@ export class UserService {
     return { success: true };
   }
 
-  async resetPassword(id: number, password: string) {
+  async resetPassword(id: number, password: string, currentUserId: number) {
     const user = await this.userRepository.findOne({ where: { id } });
     if (!user) throw BusinessException.notFound('用户不存在');
+    if (user.username === 'admin' && id !== currentUserId) {
+      throw BusinessException.business('其他账号不可重置内置管理员密码');
+    }
 
     await this.userRepository.update(id, { password: await hashPassword(password) });
     // 重置密码后让该用户已登录的会话立即失效
@@ -129,14 +143,41 @@ export class UserService {
     return { success: true };
   }
 
-  async assignRoles(id: number, dto: AssignRolesDto) {
+  async assignRoles(id: number, dto: AssignRolesDto, _currentUserId: number) {
     const user = await this.userRepository.findOne({ where: { id }, relations: { roles: true } });
     if (!user) throw BusinessException.notFound('用户不存在');
 
-    user.roles = await this.resolveRoles(dto.roleIds);
+    const roles = await this.resolveRoles(dto.roleIds);
+    const retainsActiveSuperAdmin = roles.some((role) => role.code === SUPER_ADMIN_ROLE && role.status === 1);
+    if (this.isActiveSuperAdmin(user) && !retainsActiveSuperAdmin) {
+      await this.ensureOtherActiveSuperAdmin(id);
+    }
+
+    user.roles = roles;
     await this.userRepository.save(user);
     await this.permissionService.bumpVersion();
     return { success: true };
+  }
+
+  private isActiveSuperAdmin(user: SysUser): boolean {
+    return (
+      user.status === 1 &&
+      (user.roles ?? []).some((role) => role.code === SUPER_ADMIN_ROLE && role.status === 1)
+    );
+  }
+
+  private async ensureOtherActiveSuperAdmin(excludedUserId: number): Promise<void> {
+    const count = await this.userRepository
+      .createQueryBuilder('user')
+      .innerJoin('user.roles', 'role', 'role.code = :roleCode AND role.status = 1', {
+        roleCode: SUPER_ADMIN_ROLE
+      })
+      .where('user.status = 1')
+      .andWhere('user.id != :excludedUserId', { excludedUserId })
+      .getCount();
+    if (count === 0) {
+      throw BusinessException.business('系统必须保留至少一个启用状态的超级管理员账号');
+    }
   }
 
   /** 按 ID 解析角色实体；数量不一致说明有不存在或重复的 ID，直接拒绝 */

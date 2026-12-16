@@ -1,8 +1,38 @@
 /** 定时任务 DTO：Cron 为 6 段表达式（秒 分 时 日 月 周），params 以 JSON 字符串存储，status 为 1 启用 / 0 停用。 */
 import { PageQueryDto } from '@/common/dto/page.dto';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Validate,
+  ValidateIf,
+  ValidatorConstraint,
+  ValidatorConstraintInterface
+} from 'class-validator';
+
+@ValidatorConstraint({ name: 'jobParams', async: false })
+class JobParamsConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    if (typeof value !== 'string') return false;
+    if (value.trim() === '') return true;
+
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
+    } catch {
+      return false;
+    }
+  }
+
+  defaultMessage(): string {
+    return '任务参数必须是空白或非数组的 JSON 对象';
+  }
+}
 
 export class QueryJobDto extends PageQueryDto {
   @ApiPropertyOptional({ description: '任务名称/处理器模糊搜索' })
@@ -36,10 +66,12 @@ export class CreateJobDto {
   @MaxLength(64)
   cron: string;
 
-  @ApiPropertyOptional({ description: '任务参数（JSON 字符串）', example: '{"days": 90}' })
-  @IsOptional()
+  @ApiPropertyOptional({ description: '任务参数（空白或非数组的 JSON 对象字符串）', example: '{"days": 90}' })
+  @Transform(({ value }) => (typeof value === 'string' && value.trim() === '' ? '' : value))
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
   @MaxLength(500)
+  @Validate(JobParamsConstraint)
   params?: string;
 
   @ApiPropertyOptional({ description: '状态：1 启用 0 停用', default: 1 })

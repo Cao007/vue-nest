@@ -24,8 +24,8 @@
       <div ref="chartRef" class="chart"></div>
     </div>
 
-    <div class="dashboard-grid">
-      <div class="page-card">
+    <div class="dashboard-grid" :class="{ 'is-single': !canViewRecentLogins }">
+      <div v-if="canViewRecentLogins" class="page-card">
         <div class="table-toolbar">
           <span class="page-title" style="margin: 0">{{ t('dashboard.recentLogins') }}</span>
         </div>
@@ -95,6 +95,7 @@ const overview = ref<OverviewStats>({
   onlineCount: 0
 });
 const recentLogins = ref<LoginLogItem[]>([]);
+const canViewRecentLogins = computed(() => permissionStore.hasPermission('system:log:list'));
 const trendDays = ref(7);
 const trend = ref<TrendPoint[]>([]);
 
@@ -102,6 +103,8 @@ const chartRef = ref<HTMLElement>();
 // ECharts 实例与尺寸监听不放进响应式系统，统一在组件卸载时手动销毁
 let chart: echarts.ECharts | null = null;
 let chartObserver: ResizeObserver | null = null;
+let disposed = false;
+let latestTrendRequest = 0;
 
 const statCards = computed(() => [
   {
@@ -151,7 +154,7 @@ const quickLinks = computed(() =>
  * ECharts 画在 canvas 上，无法直接使用 CSS 变量换肤，因此需要根据 appStore.dark 显式切换配色。
  */
 function renderChart(): void {
-  if (!chartRef.value) return;
+  if (disposed || !chartRef.value) return;
   if (!chart) chart = echarts.init(chartRef.value);
 
   const dark = appStore.dark;
@@ -200,44 +203,58 @@ function renderChart(): void {
   });
 }
 
-// 天数切换与首次进入共用：先取趋势数据，等 DOM 更新后再重绘图表
+// 天数切换与首次进入共用：请求序号保证只有最后一次趋势请求可以更新数据与图表
 async function loadTrend(): Promise<void> {
-  trend.value = await getLoginTrend(trendDays.value);
+  const requestId = ++latestTrendRequest;
+  const data = await getLoginTrend(trendDays.value);
+  if (disposed || requestId !== latestTrendRequest) return;
+
+  trend.value = data;
   // 等待数据更新并完成 DOM patch 后再绘制，保证图表拿到最新数据与容器宽度
   await nextTick();
+  if (disposed || requestId !== latestTrendRequest) return;
   renderChart();
 }
 
 function resizeChart(): void {
-  chart?.resize();
+  if (!disposed) chart?.resize();
 }
 
 // 切换语言或明暗主题后刷新图表内的文案与配色
 watch([locale, () => appStore.dark], () => {
-  if (chart) renderChart();
+  if (!disposed && chart) renderChart();
 });
 
-onMounted(async () => {
+async function loadDashboard(): Promise<void> {
   loading.value = true;
   try {
-    // 概览与最近登录互不依赖，并行请求减少首屏等待
-    const [overviewData, logins] = await Promise.all([getOverview(), getRecentLogins()]);
+    // 无日志权限时不发起 recent-logins 请求，概览仍正常加载
+    const loginsRequest = canViewRecentLogins.value ? getRecentLogins() : Promise.resolve<LoginLogItem[]>([]);
+    const [overviewData, logins] = await Promise.all([getOverview(), loginsRequest]);
+    if (disposed) return;
     overview.value = overviewData;
     recentLogins.value = logins;
   } finally {
-    loading.value = false;
+    if (!disposed) loading.value = false;
   }
   await loadTrend();
+}
+
+onMounted(async () => {
+  // 所有全局监听都在首个 await 前注册，卸载清理不再与晚到的异步响应竞争
   window.addEventListener('resize', resizeChart);
   // 侧边栏折叠 / 展开会改变容器宽度（不触发 window resize），用 ResizeObserver 让图表自适应
   if (chartRef.value) {
     chartObserver = new ResizeObserver(resizeChart);
     chartObserver.observe(chartRef.value);
   }
+  await loadDashboard();
 });
 
-// 离开页面时释放全局监听、observer 与 echarts 实例，防止内存泄漏
+// 离开页面时使未完成请求失效，并统一释放全局监听、observer 与 echarts 实例
 onBeforeUnmount(() => {
+  disposed = true;
+  latestTrendRequest++;
   window.removeEventListener('resize', resizeChart);
   chartObserver?.disconnect();
   chartObserver = null;
@@ -262,6 +279,10 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
   gap: 16px;
+
+  &.is-single {
+    grid-template-columns: 1fr;
+  }
 
   @media (max-width: $breakpoint-md) {
     grid-template-columns: 1fr;

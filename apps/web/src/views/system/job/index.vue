@@ -57,7 +57,14 @@
         <el-button v-perms="'system:job:run'" link type="warning" @click="handleRun(row as JobItem)">
           {{ t('system.job.runOnce') }}
         </el-button>
-        <el-button v-perms="'system:job:delete'" link type="danger" @click="handleDelete(row as JobItem)">
+        <el-button
+          v-perms="'system:job:delete'"
+          link
+          type="danger"
+          :disabled="deletingIds.has(row.id)"
+          :loading="deletingIds.has(row.id)"
+          @click="handleDelete(row as JobItem)"
+        >
           {{ t('common.delete') }}
         </el-button>
       </template>
@@ -136,7 +143,7 @@ import type { JobItem } from '@/api/types';
 import { formatDateTime } from '@/utils/format';
 import { Plus, Refresh, Search } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 defineOptions({ name: 'SystemJobPage' });
@@ -204,7 +211,11 @@ const formRules = computed<FormRules>(() => ({
   cron: [{ required: true, message: t('system.job.cronRequired'), trigger: 'blur' }]
 }));
 
+let latestListRequest = 0;
+let disposed = false;
+
 async function loadData(): Promise<void> {
+  const requestId = ++latestListRequest;
   loading.value = true;
   try {
     const data = await listJobs({
@@ -213,10 +224,13 @@ async function loadData(): Promise<void> {
       keyword: query.keyword || undefined,
       status: query.status
     });
+    if (disposed || requestId !== latestListRequest) return;
     list.value = data.list;
     total.value = data.total;
+  } catch {
+    // 请求拦截器已统一提示，避免搜索等未 await 的事件处理器产生未捕获拒绝
   } finally {
-    loading.value = false;
+    if (!disposed && requestId === latestListRequest) loading.value = false;
   }
 }
 
@@ -266,10 +280,15 @@ async function handleSubmit(): Promise<void> {
   const valid = await formRef.value.validate().catch(() => false);
   if (!valid) return;
 
-  // 参数以自由文本编辑，提交前先校验 JSON 格式，避免非法参数落库后任务执行时才报错
-  if (form.params.trim()) {
+  // 参数以自由文本编辑，空白归一化为空串；非空时必须是 JSON 对象，且不能为 null 或数组
+  form.params = form.params.trim();
+  if (form.params) {
     try {
-      JSON.parse(form.params);
+      const params: unknown = JSON.parse(form.params);
+      if (typeof params !== 'object' || params === null || Array.isArray(params)) {
+        ElMessage.warning(t('system.job.paramsInvalid'));
+        return;
+      }
     } catch {
       ElMessage.warning(t('system.job.paramsInvalid'));
       return;
@@ -311,6 +330,8 @@ async function handleStatusChange(row: JobItem): Promise<void> {
   }
 }
 
+const runRefreshTimers = new Set<number>();
+
 /** 手动触发一次任务执行（异步排队），二次确认后延迟刷新以拿到最新执行时间与次数 */
 async function handleRun(row: JobItem): Promise<void> {
   try {
@@ -322,27 +343,47 @@ async function handleRun(row: JobItem): Promise<void> {
   } catch {
     return;
   }
+  if (disposed) return;
   await runJob(row.id);
+  if (disposed) return;
   ElMessage.success(t('system.job.runQueued'));
   // 执行是异步的，稍等片刻再刷新列表，避免立刻请求时 lastRunAt/runCount 还没更新
-  setTimeout(() => loadData(), 1000);
+  const timerId = window.setTimeout(() => {
+    runRefreshTimers.delete(timerId);
+    if (!disposed) loadData();
+  }, 1000);
+  runRefreshTimers.add(timerId);
 }
 
-/** 删除任务前二次确认 */
+const deletingIds = reactive(new Set<number>());
+
+/** 删除任务前二次确认；pending 从确认框打开起生效，取消或失败后均释放 */
 async function handleDelete(row: JobItem): Promise<void> {
+  if (deletingIds.has(row.id)) return;
+  deletingIds.add(row.id);
   try {
-    await ElMessageBox.confirm(t('system.job.deleteConfirm', { name: row.name }), t('common.tip'), {
-      type: 'warning',
-      confirmButtonText: t('common.confirm'),
-      cancelButtonText: t('common.cancel')
-    });
-  } catch {
-    return;
+    try {
+      await ElMessageBox.confirm(t('system.job.deleteConfirm', { name: row.name }), t('common.tip'), {
+        type: 'warning',
+        confirmButtonText: t('common.confirm'),
+        cancelButtonText: t('common.cancel')
+      });
+    } catch {
+      return;
+    }
+    await deleteJob(row.id);
+    ElMessage.success(t('common.deleteSuccess'));
+    await loadData();
+  } finally {
+    deletingIds.delete(row.id);
   }
-  await deleteJob(row.id);
-  ElMessage.success(t('common.deleteSuccess'));
-  await loadData();
 }
+
+onBeforeUnmount(() => {
+  disposed = true;
+  runRefreshTimers.forEach((timerId) => window.clearTimeout(timerId));
+  runRefreshTimers.clear();
+});
 
 onMounted(async () => {
   // 列表与处理器下拉互不依赖，并行加载

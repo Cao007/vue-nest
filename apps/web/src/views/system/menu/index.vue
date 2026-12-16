@@ -57,7 +57,14 @@
         <el-button v-perms="'system:menu:update'" link type="primary" @click="openEdit(row as MenuItem)">
           {{ t('common.edit') }}
         </el-button>
-        <el-button v-perms="'system:menu:delete'" link type="danger" @click="handleDelete(row as MenuItem)">
+        <el-button
+          v-perms="'system:menu:delete'"
+          link
+          type="danger"
+          :disabled="deletingIds.has(row.id)"
+          :loading="deletingIds.has(row.id)"
+          @click="handleDelete(row as MenuItem)"
+        >
           {{ t('common.delete') }}
         </el-button>
       </template>
@@ -83,7 +90,7 @@
           <el-input v-model="form.name" :placeholder="t('system.menu.namePlaceholder')" />
         </el-form-item>
         <el-form-item :label="t('system.menu.type')" prop="type">
-          <el-radio-group v-model="form.type">
+          <el-radio-group v-model="form.type" @change="handleTypeChange">
             <el-radio value="dir">{{ t('system.menu.typeDir') }}</el-radio>
             <el-radio value="menu">{{ t('system.menu.typeMenu') }}</el-radio>
             <el-radio value="button">{{ t('system.menu.typeButton') }}</el-radio>
@@ -98,7 +105,7 @@
         <el-form-item v-if="form.type !== 'button'" :label="t('system.menu.icon')">
           <el-input v-model="form.icon" :placeholder="t('system.menu.iconPlaceholder')" />
         </el-form-item>
-        <el-form-item v-if="form.type === 'button'" :label="t('system.menu.permission')">
+        <el-form-item v-if="form.type !== 'dir'" :label="t('system.menu.permission')" prop="permission">
           <el-input v-model="form.permission" :placeholder="t('system.menu.permissionPlaceholder')" />
         </el-form-item>
         <el-form-item :label="t('common.sort')">
@@ -190,6 +197,8 @@ const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('sy
 
 const loading = ref(false);
 const menuTree = ref<MenuItem[]>([]);
+const deletingIds = reactive(new Set<number>());
+let listRequestId = 0;
 
 const dialogVisible = ref(false);
 const submitting = ref(false);
@@ -203,6 +212,7 @@ const form = reactive({
   type: 'menu' as MenuType,
   path: '',
   component: '',
+  redirect: '',
   icon: '',
   permission: '',
   sort: 0,
@@ -225,7 +235,11 @@ const formRules = computed<FormRules>(() => ({
   path:
     form.type === 'button'
       ? []
-      : [{ required: true, message: t('system.menu.pathRequired'), trigger: 'blur' }]
+      : [{ required: true, message: t('system.menu.pathRequired'), trigger: 'blur' }],
+  permission:
+    form.type === 'button'
+      ? [{ required: true, message: t('system.menu.permissionPlaceholder'), trigger: 'blur' }]
+      : []
 }));
 
 /** 按钮节点不能作为父级 */
@@ -252,11 +266,13 @@ function typeLabel(type: MenuType): string {
 
 // 菜单树由后端按父子关系整体组装返回，前端不做分页与本地过滤
 async function loadData(): Promise<void> {
+  const requestId = ++listRequestId;
   loading.value = true;
   try {
-    menuTree.value = await getMenuTree();
+    const tree = await getMenuTree();
+    if (requestId === listRequestId) menuTree.value = tree;
   } finally {
-    loading.value = false;
+    if (requestId === listRequestId) loading.value = false;
   }
 }
 
@@ -267,6 +283,7 @@ function resetForm(): void {
     type: 'menu',
     path: '',
     component: '',
+    redirect: '',
     icon: '',
     permission: '',
     sort: 0,
@@ -302,6 +319,7 @@ function openEdit(row: MenuItem): void {
     type: row.type,
     path: row.path,
     component: row.component,
+    redirect: row.redirect,
     icon: row.icon,
     permission: row.permission,
     sort: row.sort,
@@ -311,6 +329,19 @@ function openEdit(row: MenuItem): void {
     remark: row.remark
   });
   dialogVisible.value = true;
+}
+
+function handleTypeChange(): void {
+  if (form.type === 'button') {
+    form.path = '';
+    form.component = '';
+    form.redirect = '';
+  } else {
+    // 从按钮切到目录/页面时不保留按钮权限码，由用户在新类型下显式填写
+    form.permission = '';
+    if (form.type === 'dir') form.component = '';
+    if (form.type === 'menu') form.redirect = '';
+  }
 }
 
 async function handleSubmit(): Promise<void> {
@@ -327,6 +358,7 @@ async function handleSubmit(): Promise<void> {
       type: form.type,
       path: form.path,
       component: form.component,
+      redirect: form.redirect,
       icon: form.icon,
       permission: form.permission,
       sort: form.sort,
@@ -351,18 +383,24 @@ async function handleSubmit(): Promise<void> {
 
 /** 删除菜单节点前二次确认；菜单变更会影响动态路由与按钮权限，成功后重新拉取整棵树 */
 async function handleDelete(row: MenuItem): Promise<void> {
+  if (deletingIds.has(row.id)) return;
+  deletingIds.add(row.id);
   try {
-    await ElMessageBox.confirm(t('system.menu.deleteConfirm', { name: row.name }), t('common.tip'), {
-      type: 'warning',
-      confirmButtonText: t('common.confirm'),
-      cancelButtonText: t('common.cancel')
-    });
-  } catch {
-    return;
+    try {
+      await ElMessageBox.confirm(t('system.menu.deleteConfirm', { name: row.name }), t('common.tip'), {
+        type: 'warning',
+        confirmButtonText: t('common.confirm'),
+        cancelButtonText: t('common.cancel')
+      });
+    } catch {
+      return;
+    }
+    await deleteMenu(row.id);
+    ElMessage.success(t('common.deleteSuccess'));
+    await loadData();
+  } finally {
+    deletingIds.delete(row.id);
   }
-  await deleteMenu(row.id);
-  ElMessage.success(t('common.deleteSuccess'));
-  await loadData();
 }
 
 onMounted(loadData);

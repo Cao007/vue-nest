@@ -5,7 +5,7 @@ import { CacheKey } from '@/common/utils/cache-key';
 import { RedisService } from '@/redis/redis.service';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import {
   CreateDictItemDto,
   CreateDictTypeDto,
@@ -33,6 +33,7 @@ export class DictService {
   constructor(
     @InjectRepository(SysDictType) private readonly typeRepository: Repository<SysDictType>,
     @InjectRepository(SysDictItem) private readonly itemRepository: Repository<SysDictItem>,
+    private readonly dataSource: DataSource,
     private readonly redisService: RedisService
   ) {}
 
@@ -86,9 +87,11 @@ export class DictService {
     const type = await this.typeRepository.findOne({ where: { id } });
     if (!type) throw BusinessException.notFound('字典类型不存在');
 
-    // 表间无外键，先手工删除该类型下的字典项，避免留下孤儿数据
-    await this.itemRepository.delete({ typeId: id });
-    await this.typeRepository.remove(type);
+    // 表间无外键，在同一事务中删除字典项和类型，避免留下孤儿数据
+    await this.dataSource.transaction(async (manager) => {
+      await manager.delete(SysDictItem, { typeId: id });
+      await manager.remove(type);
+    });
     await this.bumpVersion();
     return { success: true };
   }
@@ -143,6 +146,11 @@ export class DictService {
   async updateItem(id: number, dto: UpdateDictItemDto) {
     const item = await this.itemRepository.findOne({ where: { id } });
     if (!item) throw BusinessException.notFound('字典项不存在');
+
+    if (dto.typeId !== undefined && dto.typeId !== item.typeId) {
+      const type = await this.typeRepository.findOne({ where: { id: dto.typeId } });
+      if (!type) throw BusinessException.badRequest('字典类型不存在');
+    }
 
     Object.assign(item, dto);
     const saved = await this.itemRepository.save(item);

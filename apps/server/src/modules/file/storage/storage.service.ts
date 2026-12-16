@@ -14,7 +14,6 @@ const ALLOWED_EXTENSIONS = new Set([
   '.png',
   '.gif',
   '.webp',
-  '.svg',
   '.pdf',
   '.doc',
   '.docx',

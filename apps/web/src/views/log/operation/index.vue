@@ -219,7 +219,10 @@ function formatParams(raw: string): string {
   }
 }
 
+let latestListRequest = 0;
+
 async function loadData(): Promise<void> {
+  const requestId = ++latestListRequest;
   loading.value = true;
   try {
     const data = await listOperationLogs({
@@ -231,10 +234,11 @@ async function loadData(): Promise<void> {
       startTime: dateRange.value?.[0],
       endTime: dateRange.value?.[1]
     });
+    if (requestId !== latestListRequest) return;
     list.value = data.list;
     total.value = data.total;
   } finally {
-    loading.value = false;
+    if (requestId === latestListRequest) loading.value = false;
   }
 }
 

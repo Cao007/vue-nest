@@ -1,4 +1,4 @@
-/** 系统参数配置接口：管理端分页查询与增删改，另提供登录用户即可调用的按键读取接口。 */
+/** 系统参数配置接口：分页查询、按键读取与增删改均按参数配置权限控制。 */
 import { Log, Perms } from '@/common/decorators/auth.decorators';
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -18,9 +18,9 @@ export class ConfigController {
     return this.configService.list(query);
   }
 
-  /** 不挂 @Perms：登录用户即可读取，供前端获取站点标题等公开参数 */
   @Get('value/:key')
-  @ApiOperation({ summary: '按 key 获取参数值（登录即可访问）' })
+  @Perms('system:config:list')
+  @ApiOperation({ summary: '按 key 获取参数值' })
   getValue(@Param('key') key: string) {
     return this.configService.getValue(key);
   }

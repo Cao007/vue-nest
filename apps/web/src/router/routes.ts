@@ -16,7 +16,6 @@ export const constantRoutes: RouteRecordRaw[] = [
     path: '/',
     name: 'Layout',
     component: Layout,
-    redirect: '/dashboard',
     children: []
   },
   {

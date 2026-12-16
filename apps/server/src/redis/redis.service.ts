@@ -43,6 +43,32 @@ export class RedisService implements OnModuleDestroy {
     await this.client.del(...keys);
   }
 
+  /**
+   * 仅当当前值与 expectedValue 完全一致时，原子替换并续期。
+   * 刷新令牌借此轮换 jti：并发刷新仅一个成功，会话被 DEL 后也无法重建。
+   */
+  async compareAndSet(
+    key: string,
+    expectedValue: string,
+    value: string,
+    ttlSeconds: number
+  ): Promise<boolean> {
+    const result = await this.client.eval(
+      `if redis.call('GET', KEYS[1]) == ARGV[1] then
+         redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
+         return 1
+       else
+         return 0
+       end`,
+      1,
+      key,
+      expectedValue,
+      value,
+      ttlSeconds
+    );
+    return result === 1;
+  }
+
   async exists(key: string): Promise<boolean> {
     return (await this.client.exists(key)) === 1;
   }
