@@ -6,7 +6,7 @@
 ############################
 FROM node:22-alpine AS builder
 
-RUN corepack enable && apk add --no-cache libc6-compat
+RUN corepack enable
 WORKDIR /app
 
 # 先只拷贝 workspace 清单，最大化利用依赖层缓存
