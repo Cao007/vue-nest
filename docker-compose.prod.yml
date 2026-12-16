@@ -7,6 +7,9 @@ services:
   mysql:
     image: mysql:8.0
     restart: unless-stopped
+    # 仅绑定本机回环，配合 SSH 隧道用 Navicat 等 GUI 访问，不对公网暴露
+    ports:
+      - '127.0.0.1:3306:3306'
     # 提供 MYSQL_ROOT_PASSWORD / MYSQL_DATABASE / TZ
     env_file:
       - deploy/.env.prod
@@ -27,6 +30,9 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    # 仅绑定本机回环，配合 SSH 隧道用 GUI 访问，不对公网暴露
+    ports:
+      - '127.0.0.1:6379:6379'
     env_file:
       - deploy/.env.prod
     command: ['sh', '-c', 'exec redis-server --appendonly yes --requirepass "$${REDIS_PASSWORD}"']
