@@ -207,11 +207,50 @@ pnpm openapi:export # 3. 导出 docs/openapi.json（另开终端执行）
 
 ## 生产部署要点
 
-1. `DB_SYNCHRONIZE=false`，改用迁移：`data-source.ts` 已预留 `migrations` 目录接入位置。
+1. `DB_SYNCHRONIZE=false`，表结构由 TypeORM 迁移管理（见下节）。
 2. 替换 JWT 密钥、数据库与 Redis 密码，关闭 `SWAGGER_ENABLED`。
 3. 前端 `pnpm --filter @admin/web build` 产物在 `apps/web/dist`，history 路由需要 Web 服务器把未匹配路径回退到 `index.html`；`/api` 与 `/uploads` 反向代理到后端。
 4. 对象存储：生产环境把 `STORAGE_TYPE` 切到 `oss`，替换 `OSS_ACCESS_KEY` / `OSS_SECRET_KEY`，并设 `OSS_PUBLIC_READ=false`，改用 CDN 域名（`OSS_PUBLIC_URL`）或私有读 + 预签名访问；RustFS 多节点与 TLS 配置见官方文档。
 5. 密码散列使用 Node 内置 scrypt，无需额外原生依赖。
+
+### 数据库迁移
+
+```bash
+pnpm --filter @admin/server build        # CLI 读 dist，改完实体必须先构建
+pnpm --filter @admin/server migration:run
+pnpm --filter @admin/server migration:show
+pnpm --filter @admin/server migration:revert
+pnpm --filter @admin/server migration:generate src/database/migrations/AddXxx
+```
+
+- 初始迁移 `InitSchema` 由空库生成，覆盖全部 11 张业务表；迁移后 `migration:generate` 应提示无差异。
+- `migrationsRun` 保持关闭，迁移统一由 CLI 或容器入口执行，避免多实例启动时并发跑迁移。
+- `pnpm seed` 只在 `DB_SYNCHRONIZE=true` 时自动补表，生产环境不会改结构。
+
+### Docker Compose 部署
+
+仓库提供一体化生产编排，镜像内含 Node 运行环境与 Nginx，MySQL/Redis/RustFS 均不对外暴露端口：
+
+```bash
+cp deploy/.env.prod.example deploy/.env.prod   # 替换所有 CHANGE_ME_*（密钥、密码、公网域名）
+bash scripts/deploy.sh                          # 等价于 pnpm prod:up，含前置校验
+pnpm prod:logs / pnpm prod:down                 # 看日志 / 停止（保留数据卷）
+```
+
+| 文件                                               | 作用                                                             |
+| -------------------------------------------------- | ---------------------------------------------------------------- |
+| [apps/server/Dockerfile](apps/server/Dockerfile)   | 两阶段构建；运行时仅装生产依赖，非 root 运行，入口先跑迁移再启动 |
+| [apps/web/Dockerfile](apps/web/Dockerfile)         | 构建前端产物，交给 `nginx:alpine` 托管                           |
+| [deploy/nginx.conf](deploy/nginx.conf)             | SPA 回退、`/api` 与 `/uploads` 反向代理、静态资源长缓存、gzip    |
+| [docker-compose.prod.yml](docker-compose.prod.yml) | server + web + MySQL + Redis + RustFS，含健康检查与命名卷        |
+
+首次部署需初始化数据（迁移在容器启动时自动执行，种子数据需手动跑一次）：
+
+```bash
+docker compose -f docker-compose.prod.yml exec server node dist/database/seed.js
+```
+
+> 若 `STORAGE_TYPE=oss`，`OSS_ENDPOINT` 在集群内用 `http://rustfs:9000`，但 `OSS_PUBLIC_URL` 必须填浏览器可访问的公网域名或 CDN，否则前端拿到的图片地址是内部服务名。
 
 ## 常用脚本
 
@@ -228,6 +267,8 @@ pnpm openapi:export # 3. 导出 docs/openapi.json（另开终端执行）
 | `pnpm openapi:export`               | 导出 OpenAPI 文档到 `docs/openapi.json`        |
 | `pnpm smoke`                        | 接口冒烟（需后端已运行）                       |
 | `pnpm db:up` / `pnpm db:down`       | 启停 MySQL 与 Redis                            |
+| `pnpm prod:up` / `pnpm prod:down`   | 生产编排（Docker Compose）启停                 |
+| `pnpm prod:logs`                    | 查看生产容器日志                               |
 
 ## 代码规范
 

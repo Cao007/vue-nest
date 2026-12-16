@@ -29,7 +29,7 @@ pnpm smoke                # 7 组接口断言
 - 统一响应由 `TransformInterceptor` 生成，新 Controller 只返回业务数据，不要手写 `{ code, message, data }`。
 - 全局 `JwtAuthGuard` 默认鉴权，公开接口必须标 `@Public()`；权限用 `@Perms('模块:资源:动作')`，超管直通。
 - 新增菜单/权限要同时改 `apps/server/src/database/seed.ts` 与 `sys_menu` 表，只改一处会导致 `v-perms` 与动态路由不生效。
-- 开发期依赖 `DB_SYNCHRONIZE=true` 自动建表，不要手写 DDL；生产改 `false` 走迁移。
+- 开发期依赖 `DB_SYNCHRONIZE=true` 自动建表，不要手写 DDL；生产必须 `false` 并走迁移：改完实体先 `pnpm --filter @admin/server build`（CLI 读 `dist`），再 `migration:generate` / `migration:run`，提交生成的迁移文件。
 - 文件存储走 `StorageAdapter` 抽象：`STORAGE_TYPE=local` 写磁盘，`oss` 走 S3 协议（RustFS/MinIO/云 OSS）。新增存储实现接口即可，不要在 `file` 模块里判断存储类型。
 - 样式统一 `<style scoped lang="scss">`：断点只用 `$breakpoint-sm/md/lg`，颜色与圆角用 CSS 变量（暗色模式依赖它），不要把断点写死成数字。
 
