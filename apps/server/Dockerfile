@@ -6,6 +6,12 @@
 ############################
 FROM node:22-alpine AS builder
 
+# 依赖下载源默认走国内镜像；海外环境可覆盖：
+#   docker build --build-arg NPM_REGISTRY=https://registry.npmjs.org ...
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+ENV npm_config_registry=${NPM_REGISTRY} \
+  COREPACK_NPM_REGISTRY=${NPM_REGISTRY}
+
 RUN corepack enable
 WORKDIR /app
 
@@ -27,6 +33,10 @@ RUN pnpm shared:build && pnpm --filter @admin/server build
 # 运行阶段：只保留生产依赖与编译产物
 ############################
 FROM node:22-alpine AS runner
+
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+ENV npm_config_registry=${NPM_REGISTRY} \
+  COREPACK_NPM_REGISTRY=${NPM_REGISTRY}
 
 ENV NODE_ENV=production
 RUN corepack enable
