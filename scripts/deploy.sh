@@ -26,7 +26,8 @@ if [ ! -f "$ENV_FILE" ]; then
       然后替换其中所有 CHANGE_ME_* 占位符"
 fi
 
-if grep -q 'CHANGE_ME_' "$ENV_FILE"; then
+# 只校验生效行，忽略注释里的示例占位符
+if grep -v '^[[:space:]]*#' "$ENV_FILE" | grep -q 'CHANGE_ME_'; then
   fail "${ENV_FILE} 中仍有未替换的 CHANGE_ME_* 占位符，请先补全密钥后再部署"
 fi
 
