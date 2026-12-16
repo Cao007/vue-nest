@@ -202,7 +202,7 @@ onBeforeUnmount(() => {
 });
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .chart {
   height: 320px;
   width: 100%;
@@ -213,6 +213,10 @@ onBeforeUnmount(() => {
   grid-template-columns: 1.4fr 1fr;
   gap: 16px;
   margin-top: 16px;
+
+  @media (max-width: $breakpoint-md) {
+    grid-template-columns: 1fr;
+  }
 }
 
 .quick-links {
@@ -229,11 +233,5 @@ onBeforeUnmount(() => {
 
 .quick-tip {
   margin-top: 16px;
-}
-
-@media (max-width: 1100px) {
-  .dashboard-grid {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

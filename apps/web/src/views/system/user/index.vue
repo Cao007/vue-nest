@@ -428,7 +428,7 @@ onMounted(async () => {
 });
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .role-tag {
   margin-right: 6px;
 }

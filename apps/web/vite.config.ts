@@ -15,6 +15,18 @@ export default defineConfig(({ mode }) => {
         '@admin/shared': fileURLToPath(new URL('../../packages/shared/src/index.ts', import.meta.url))
       }
     },
+    css: {
+      preprocessorOptions: {
+        scss: {
+          // 组件内 <style lang="scss"> 自动注入断点、字体栈等编译期常量；
+          // styles 目录下的文件自行 @use，避免模块自引用
+          additionalData: (content: string, filename: string): string =>
+            filename.replace(/\\/g, '/').includes('/styles/')
+              ? content
+              : `@use "@/styles/variables" as *;\n${content}`
+        }
+      }
+    },
     server: {
       host: '0.0.0.0',
       port: 5173,

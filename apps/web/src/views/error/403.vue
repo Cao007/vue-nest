@@ -15,7 +15,7 @@ import { useRouter } from 'vue-router';
 const router = useRouter();
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .error-page {
   min-height: 60vh;
   display: flex;

@@ -1,0 +1,12 @@
+// 编译期常量：媒体查询断点无法用 CSS 变量表达，字体栈与过渡时长在此统一定义。
+// 需要随主题切换的颜色、圆角、尺寸仍以 CSS 自定义属性放在 index.scss 的 :root 中。
+
+$breakpoint-sm: 900px;
+$breakpoint-md: 1100px;
+$breakpoint-lg: 1200px;
+
+$font-family-base:
+  -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+  sans-serif;
+
+$transition-fast: 0.2s ease;

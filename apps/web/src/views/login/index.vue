@@ -134,7 +134,7 @@ onMounted(() => {
 });
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .login-submit {
   width: 100%;
   margin-top: 4px;

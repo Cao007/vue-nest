@@ -481,10 +481,12 @@ async function handleItemDelete(row: DictItemEntry): Promise<void> {
 onMounted(loadTypes);
 </script>
 
-<style scoped>
-.dict-items__title {
-  font-size: 15px;
-  font-weight: 600;
-  margin-right: 6px;
+<style scoped lang="scss">
+.dict-items {
+  &__title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-right: 6px;
+  }
 }
 </style>

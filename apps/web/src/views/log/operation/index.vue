@@ -251,7 +251,7 @@ async function handleClear(): Promise<void> {
 onMounted(loadData);
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .log-params {
   margin: 0;
   max-height: 260px;
