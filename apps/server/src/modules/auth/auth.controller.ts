@@ -1,11 +1,11 @@
-import { Public } from '@/common/decorators/auth.decorators';
+import { Log, Public } from '@/common/decorators/auth.decorators';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { Body, Controller, Get, Post, Put, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { AuthService } from './auth.service';
 import { CaptchaService } from './captcha.service';
-import { ChangePasswordDto, LoginDto, RefreshTokenDto } from './dto/auth.dto';
+import { ChangePasswordDto, LoginDto, RefreshTokenDto, UpdateProfileDto } from './dto/auth.dto';
 
 @ApiTags('认证中心')
 @Controller('auth')
@@ -48,6 +48,14 @@ export class AuthController {
   @ApiOperation({ summary: '获取当前登录用户信息、权限与菜单' })
   profile(@CurrentUser('userId') userId: number) {
     return this.authService.getProfile(userId);
+  }
+
+  @ApiBearerAuth()
+  @Put('profile')
+  @Log('个人中心', '更新头像')
+  @ApiOperation({ summary: '更新当前用户头像' })
+  updateProfile(@CurrentUser('userId') userId: number, @Body() dto: UpdateProfileDto) {
+    return this.authService.updateProfile(userId, dto);
   }
 
   @ApiBearerAuth()

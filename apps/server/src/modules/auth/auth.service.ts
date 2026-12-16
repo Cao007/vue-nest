@@ -16,7 +16,7 @@ import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
 import { Repository } from 'typeorm';
 import { CaptchaService } from './captcha.service';
-import { ChangePasswordDto, LoginDto, RefreshTokenDto } from './dto/auth.dto';
+import { ChangePasswordDto, LoginDto, RefreshTokenDto, UpdateProfileDto } from './dto/auth.dto';
 
 export interface TokenPair {
   accessToken: string;
@@ -156,6 +156,15 @@ export class AuthService {
       permissions: access.permissions,
       menus: access.menus
     };
+  }
+
+  /** 更新当前登录用户的头像，返回最新地址供前端直接回显 */
+  async updateProfile(userId: number, dto: UpdateProfileDto): Promise<{ avatar: string }> {
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user) throw BusinessException.notFound('用户不存在');
+
+    await this.userRepository.update(user.id, { avatar: dto.avatar });
+    return { avatar: dto.avatar };
   }
 
   async changePassword(userId: number, dto: ChangePasswordDto): Promise<{ success: boolean }> {

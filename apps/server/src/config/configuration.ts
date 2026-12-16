@@ -47,6 +47,18 @@ export default () => ({
   storage: {
     type: process.env.STORAGE_TYPE ?? 'local',
     uploadDir: process.env.UPLOAD_DIR ?? 'uploads',
-    maxSize: toInt(process.env.UPLOAD_MAX_SIZE, 10 * 1024 * 1024)
+    maxSize: toInt(process.env.UPLOAD_MAX_SIZE, 10 * 1024 * 1024),
+    // S3 兼容对象存储（RustFS / MinIO / OSS 均可），仅 STORAGE_TYPE=oss 时生效
+    oss: {
+      endpoint: process.env.OSS_ENDPOINT ?? 'http://127.0.0.1:9000',
+      region: process.env.OSS_REGION ?? 'us-east-1',
+      bucket: process.env.OSS_BUCKET ?? 'admin-scaffold',
+      accessKey: process.env.OSS_ACCESS_KEY ?? '',
+      secretKey: process.env.OSS_SECRET_KEY ?? '',
+      forcePathStyle: toBool(process.env.OSS_FORCE_PATH_STYLE, true),
+      // 对外访问域名（CDN / 公读域名）；留空则按 endpoint/bucket 拼路径
+      publicUrl: process.env.OSS_PUBLIC_URL ?? '',
+      publicRead: toBool(process.env.OSS_PUBLIC_READ, true)
+    }
   }
 });

@@ -44,3 +44,11 @@ export class ChangePasswordDto {
   @MaxLength(64, { message: '新密码最多 64 位' })
   newPassword: string;
 }
+
+export class UpdateProfileDto {
+  @ApiProperty({ description: '头像地址，来自文件上传接口返回的 url' })
+  @IsString()
+  @IsNotEmpty({ message: '头像地址不能为空' })
+  @MaxLength(500, { message: '头像地址过长' })
+  avatar: string;
+}

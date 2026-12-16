@@ -36,6 +36,31 @@ services:
       timeout: 5s
       retries: 20
 
+  # S3 兼容对象存储：STORAGE_TYPE=oss 时使用，控制台 http://127.0.0.1:9001
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: admin-scaffold-rustfs
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: rustfsadmin
+      RUSTFS_SECRET_KEY: admin123456
+      RUSTFS_ADDRESS: ':9000'
+      RUSTFS_CONSOLE_ADDRESS: ':9001'
+      RUSTFS_CONSOLE_ENABLE: 'true'
+      RUSTFS_OBS_LOGGER_LEVEL: error
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - rustfs-data:/data
+    command: ['/data']
+    healthcheck:
+      test: ['CMD', 'curl', '-sf', 'http://127.0.0.1:9000/health']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   mysql-data:
   redis-data:
+  rustfs-data:

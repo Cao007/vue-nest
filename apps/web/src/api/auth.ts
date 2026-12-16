@@ -20,5 +20,8 @@ export const logout = () => request<{ success: boolean }>({ url: '/auth/logout',
 
 export const getProfile = () => request<ProfileResult>({ url: '/auth/profile', method: 'get' });
 
+export const updateProfile = (data: { avatar: string }) =>
+  request<{ avatar: string }>({ url: '/auth/profile', method: 'put', data });
+
 export const changePassword = (data: { oldPassword: string; newPassword: string }) =>
   request<{ success: boolean }>({ url: '/auth/password', method: 'put', data });

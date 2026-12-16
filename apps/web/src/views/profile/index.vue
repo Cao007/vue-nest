@@ -6,7 +6,17 @@
       </div>
 
       <div class="profile-head">
-        <el-avatar :size="72" :src="profile?.user.avatar">{{ nickname.charAt(0) }}</el-avatar>
+        <el-upload
+          class="avatar-upload"
+          :show-file-list="false"
+          :http-request="handleAvatarUpload"
+          accept="image/png,image/jpeg,image/gif,image/webp"
+        >
+          <el-avatar v-loading="uploading" :size="72" :src="profile?.user.avatar">
+            {{ nickname.charAt(0) }}
+          </el-avatar>
+          <div class="avatar-tip">点击更换头像</div>
+        </el-upload>
         <div>
           <div class="profile-name">{{ nickname }}</div>
           <div class="text-muted">账号：{{ profile?.user.username }}</div>
@@ -67,11 +77,12 @@
 </template>
 
 <script setup lang="ts">
-import { changePassword } from '@/api/auth';
+import { changePassword, updateProfile } from '@/api/auth';
+import { uploadFile } from '@/api/file';
 import type { ProfileResult } from '@/api/types';
 import { useUserStore } from '@/store/user';
 import { formatDateTime } from '@/utils/format';
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
+import { ElMessage, type FormInstance, type FormRules, type UploadRequestOptions } from 'element-plus';
 import { computed, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -83,7 +94,29 @@ const nickname = computed(() => profile.value?.user.nickname || profile.value?.u
 
 const formRef = ref<FormInstance>();
 const submitting = ref(false);
+const uploading = ref(false);
 const form = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' });
+
+/** 头像上限比通用上传更严格，避免大图拖慢首屏 */
+const AVATAR_MAX_SIZE = 2 * 1024 * 1024;
+
+async function handleAvatarUpload(options: UploadRequestOptions): Promise<void> {
+  const file = options.file;
+  if (file.size > AVATAR_MAX_SIZE) {
+    ElMessage.warning('头像不能超过 2MB');
+    return;
+  }
+
+  uploading.value = true;
+  try {
+    const { url } = await uploadFile(file);
+    await updateProfile({ avatar: url });
+    await userStore.fetchProfile();
+    ElMessage.success('头像已更新');
+  } finally {
+    uploading.value = false;
+  }
+}
 
 const rules: FormRules = {
   oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
@@ -120,11 +153,15 @@ async function handleSubmit(): Promise<void> {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .profile-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
+
+  @media (max-width: $breakpoint-md) {
+    grid-template-columns: 1fr;
+  }
 }
 
 .profile-head {
@@ -132,6 +169,17 @@ async function handleSubmit(): Promise<void> {
   align-items: center;
   gap: 18px;
   margin-bottom: 20px;
+}
+
+.avatar-upload {
+  cursor: pointer;
+
+  .avatar-tip {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    text-align: center;
+  }
 }
 
 .profile-name {
@@ -144,11 +192,5 @@ async function handleSubmit(): Promise<void> {
   display: flex;
   gap: 6px;
   margin-top: 8px;
-}
-
-@media (max-width: 1100px) {
-  .profile-grid {
-    grid-template-columns: 1fr;
-  }
 }
 </style>
