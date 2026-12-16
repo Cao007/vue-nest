@@ -45,10 +45,14 @@ services:
       retries: 20
       start_period: 10s
 
-  # S3 兼容对象存储：STORAGE_TYPE=oss 时使用，仅集群内部访问
+  # S3 兼容对象存储：STORAGE_TYPE=oss 时使用，仅集群内部与 SSH 隧道访问
   rustfs:
     image: rustfs/rustfs:latest
     restart: unless-stopped
+    # 仅绑定本机回环：9000 S3 API、9001 网页控制台，不对公网暴露
+    ports:
+      - '127.0.0.1:9000:9000'
+      - '127.0.0.1:9001:9001'
     # 提供 RUSTFS_ACCESS_KEY / RUSTFS_SECRET_KEY / RUSTFS_ADDRESS 等
     env_file:
       - deploy/.env.prod
