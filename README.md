@@ -4,11 +4,12 @@
 
 ## 技术栈
 
-| 层   | 选型                                                                         |
-| ---- | ---------------------------------------------------------------------------- |
-| 前端 | Vue 3.5、Element Plus、Vite 7、Pinia、Vue Router、TypeScript、Axios、ECharts |
-| 后端 | NestJS 11、TypeORM 0.3、MySQL 8、Redis 7、BullMQ、JWT（双 Token）            |
-| 工程 | pnpm workspace（monorepo）、Docker Compose、Swagger                          |
+| 层   | 选型                                                                          |
+| ---- | ----------------------------------------------------------------------------- |
+| 前端 | Vue 3.5、Element Plus、Vite 7、Pinia、Vue Router、TypeScript、Axios、ECharts  |
+| 后端 | NestJS 11、TypeORM 0.3、MySQL 8、Redis 7、BullMQ、JWT（双 Token）             |
+| 存储 | 本地磁盘 / S3 兼容对象存储（RustFS、MinIO、阿里云 OSS），`@aws-sdk/client-s3` |
+| 工程 | pnpm workspace（monorepo）、Docker Compose、Swagger                           |
 
 ## 目录结构
 
@@ -32,12 +33,12 @@
 │           ├── layout         # 侧边栏/顶栏/多页签/内容区
 │           ├── router         # 静态路由 + 菜单驱动动态路由
 │           ├── store          # user/permission/app/dict/tagsView
-│           ├── styles         # 全局样式
+│           ├── styles         # 全局样式（index.scss + variables.scss）
 │           ├── utils          # token/格式化/树工具
 │           └── views          # 登录、仪表盘、系统管理、日志、个人中心
 ├── packages
 │   └── shared                 # 前后端共享类型与常量（响应结构、错误码、分页）
-├── docker-compose.yml         # MySQL + Redis
+├── docker-compose.yml         # MySQL + Redis + RustFS（对象存储）
 ├── eslint.config.mjs          # ESLint 扁平配置（server / web 分环境）
 ├── .prettierrc.json           # Prettier 统一格式
 ├── .github/workflows/ci.yml   # CI 门禁（质量检查 + 接口冒烟）
@@ -53,7 +54,7 @@
 # 1. 安装依赖
 pnpm install
 
-# 2. 启动 MySQL 与 Redis（首次会拉取镜像）
+# 2. 启动 MySQL、Redis 与 RustFS（首次会拉取镜像）
 pnpm db:up
 
 # 3. 初始化表结构与基础数据（管理员、角色、菜单、字典、参数、示例任务）
@@ -67,6 +68,7 @@ pnpm dev
 - 后端：http://127.0.0.1:3000/api
 - 接口文档（Swagger）：http://127.0.0.1:3000/api/docs
 - 健康检查：http://127.0.0.1:3000/api/health
+- RustFS 控制台：http://127.0.0.1:9001（账号 `rustfsadmin` / `admin123456`）
 
 ### 默认账号
 
@@ -80,7 +82,7 @@ pnpm dev
 ### 配置环境变量
 
 ```bash
-cp apps/server/.env.example apps/server/.env   # 仓库已附带开发用 .env
+cp apps/server/.env.example apps/server/.env   # 首次克隆必做，.env 不入库
 ```
 
 关键项（`apps/server/.env`）：
@@ -92,7 +94,8 @@ cp apps/server/.env.example apps/server/.env   # 仓库已附带开发用 .env
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET`         | 两套密钥必须不同，生产环境务必替换                     |
 | `JWT_ACCESS_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN` | 支持 `2h`、`7d` 等写法                                 |
 | `CAPTCHA_ENABLED`                                  | 是否开启登录图形验证码                                 |
-| `STORAGE_TYPE`                                     | `local` 本地磁盘 / `oss` 对象存储适配层                |
+| `STORAGE_TYPE`                                     | `local` 本地磁盘 / `oss` 对象存储（默认对接 RustFS）   |
+| `OSS_*`                                            | 对象存储连接：endpoint/bucket/密钥、公读策略、访问域名 |
 | `SWAGGER_ENABLED`                                  | 是否暴露 Swagger 文档（建议生产关闭）                  |
 
 ## 架构与请求链路
@@ -113,7 +116,7 @@ cp apps/server/.env.example apps/server/.env   # 仓库已附带开发用 .env
 - **权限缓存**：用户权限快照按 `perm:user:{id}:v{version}` 缓存 5 分钟；角色/菜单/授权变更时自增 `perm:version`，旧缓存自然失效。
 - **操作日志**：`@Log('模块', '动作')` 标注接口后，由全局拦截器异步落库，参数自动脱敏，失败请求同样记录。
 - **定时任务**：任务定义存 `sys_job`，启动时注册为 CronJob，到点只负责入队（BullMQ），由 worker 执行，天然支持多实例；支持管理端手动触发。
-- **文件上传**：`StorageService` + 适配器（`local` / `oss`），新增对象存储只需实现 `StorageAdapter`，业务代码不变。
+- **文件上传**：`StorageService` 统一校验大小与扩展名，再交给 `StorageAdapter` 实现——`local` 写本地磁盘并由静态中间件提供访问，`oss` 走 S3 协议（RustFS / MinIO / 云 OSS），首次上传自动建 bucket。新增存储只需再实现一个适配器，业务代码不变。
 
 ### 前端
 
@@ -175,12 +178,39 @@ cp apps/server/.env.example apps/server/.env   # 仓库已附带开发用 .env
 
 完整的请求/响应模型见 Swagger。
 
+## 接口文档与 Apifox 同步
+
+后端用 `@nestjs/swagger` 统一产出 OpenAPI 3 文档，Apifox 通过「导入 OpenAPI」接管接口管理，避免前后端各自维护一份接口定义。
+
+```bash
+pnpm db:up          # 1. 起依赖
+pnpm dev:server     # 2. 起后端（.env 中 SWAGGER_ENABLED=true）
+pnpm openapi:export # 3. 导出 docs/openapi.json（另开终端执行）
+```
+
+脚本从 `http://127.0.0.1:3000/api/docs-json` 拉取并格式化，输出形如 `已导出 57 个接口 -> docs/openapi.json`；可用 `API_BASE`、`API_PREFIX`、`OUT_FILE` 覆盖默认值。
+
+在 Apifox 中二选一：
+
+| 方式                | 操作                                                                                           | 适用场景                                 |
+| ------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| URL 导入 + 定时同步 | 项目 → 导入数据 → OpenAPI/Swagger → 填 `http://127.0.0.1:3000/api/docs-json`，开启「定时同步」 | 日常开发，接口改动自动回流               |
+| 文件导入            | 导入数据 → 上传仓库中的 `docs/openapi.json`                                                    | 团队成员本地没起服务、或需要评审接口快照 |
+
+导入后补充两项配置即可直接调试：
+
+1. **环境**：新建「本地」环境，前置 URL 填 `http://127.0.0.1:3000`（文档路径已含 `/api` 前缀）。
+2. **鉴权**：先调 `POST /api/auth/login` 拿到 `accessToken`，在「目录 → 认证」选 Bearer Token 并引用环境变量 `{{accessToken}}`；刷新 Token 走 `POST /api/auth/refresh`。
+3. **响应断言**：所有接口都包在 `{ code, message, data, timestamp }` 里，`code = 0` 才算成功；Swagger 中的响应模型对应 `data` 部分。
+
+> 接口定义以代码为准：改了 DTO 或 Controller 后重新执行 `pnpm openapi:export` 再导入，不要直接在 Apifox 里手改接口，否则下次同步会被覆盖。
+
 ## 生产部署要点
 
 1. `DB_SYNCHRONIZE=false`，改用迁移：`data-source.ts` 已预留 `migrations` 目录接入位置。
 2. 替换 JWT 密钥、数据库与 Redis 密码，关闭 `SWAGGER_ENABLED`。
 3. 前端 `pnpm --filter @admin/web build` 产物在 `apps/web/dist`，history 路由需要 Web 服务器把未匹配路径回退到 `index.html`；`/api` 与 `/uploads` 反向代理到后端。
-4. `STORAGE_TYPE=oss` 前先实现 `OssStorageAdapter`，否则上传会明确报错提示。
+4. 对象存储：生产环境把 `STORAGE_TYPE` 切到 `oss`，替换 `OSS_ACCESS_KEY` / `OSS_SECRET_KEY`，并设 `OSS_PUBLIC_READ=false`，改用 CDN 域名（`OSS_PUBLIC_URL`）或私有读 + 预签名访问；RustFS 多节点与 TLS 配置见官方文档。
 5. 密码散列使用 Node 内置 scrypt，无需额外原生依赖。
 
 ## 常用脚本
@@ -195,6 +225,8 @@ cp apps/server/.env.example apps/server/.env   # 仓库已附带开发用 .env
 | `pnpm format` / `pnpm format:check` | Prettier 格式化 / 校验格式                     |
 | `pnpm check`                        | 提交前门禁：lint + typecheck                   |
 | `pnpm seed`                         | 初始化表结构与基础数据（幂等，已有数据会跳过） |
+| `pnpm openapi:export`               | 导出 OpenAPI 文档到 `docs/openapi.json`        |
+| `pnpm smoke`                        | 接口冒烟（需后端已运行）                       |
 | `pnpm db:up` / `pnpm db:down`       | 启停 MySQL 与 Redis                            |
 
 ## 代码规范
@@ -203,6 +235,13 @@ cp apps/server/.env.example apps/server/.env   # 仓库已附带开发用 .env
 - **Prettier**：[.prettierrc.json](.prettierrc.json) 统一格式（单引号、分号、110 列宽、无尾逗号）；`.prettierignore` 排除构建产物、锁文件、上传目录与环境变量。
 - **提交前**：执行 `pnpm check`（等价于 `pnpm lint && pnpm typecheck`）；CI 可追加 `pnpm format:check` 与 `pnpm build`。
 - **编辑器**：安装 VS Code 的 ESLint、Prettier 扩展并开启保存时格式化，工作区规则会自动生效。
+
+### 样式约定
+
+- 全部样式使用 **SCSS**（组件 `<style scoped lang="scss">`，全局入口 `apps/web/src/styles/index.scss`），推荐 BEM 风格的 `&__element` / `&--modifier` 嵌套。
+- **编译期常量**（媒体查询断点、字体栈、过渡时长）放在 `apps/web/src/styles/variables.scss`；组件内无需 import，[vite.config.ts](apps/web/vite.config.ts) 的 `css.preprocessorOptions.scss.additionalData` 会自动注入。
+- **运行时可变量**（颜色、圆角、背景）用 CSS 自定义属性定义在 `index.scss` 的 `:root`，这样 Element Plus 暗色模式（`html.dark`）能实时生效——Sass 变量在编译期就被替换，无法换肤。
+- 断点统一引用 `$breakpoint-sm/md/lg`，不要在组件里写死 `max-width` 数值。
 
 ## CI 门禁
 
