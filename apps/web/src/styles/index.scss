@@ -152,10 +152,6 @@ a {
   background: var(--el-bg-color);
   border-radius: var(--app-radius);
   padding: 16px;
-
-  & + & {
-    margin-top: 16px;
-  }
 }
 
 /* ---------- 搜索区 / 工具条 ---------- */

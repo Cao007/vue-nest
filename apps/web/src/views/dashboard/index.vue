@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="dashboard">
     <div class="stat-grid">
       <div v-for="card in statCards" :key="card.label" class="stat-card">
         <div class="stat-card__icon" :style="{ background: card.color }">
@@ -12,7 +12,7 @@
       </div>
     </div>
 
-    <div class="page-card" style="margin-top: 16px">
+    <div class="page-card">
       <div class="table-toolbar">
         <span class="page-title" style="margin: 0">登录趋势</span>
         <el-radio-group v-model="trendDays" size="small" @change="loadTrend">
@@ -203,6 +203,12 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped lang="scss">
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .chart {
   height: 320px;
   width: 100%;
@@ -212,7 +218,6 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
   gap: 16px;
-  margin-top: 16px;
 
   @media (max-width: $breakpoint-md) {
     grid-template-columns: 1fr;

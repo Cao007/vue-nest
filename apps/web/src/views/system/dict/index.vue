@@ -482,6 +482,28 @@ onMounted(loadTypes);
 </script>
 
 <style scoped lang="scss">
+.dict-split {
+  display: grid;
+  // 右侧字典项列更多，分到略宽的比例；minmax(0, ...) 允许内部表格横向滚动而不是撑破容器
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 16px;
+
+  // 两栏等高，卡片底边对齐；内容纵向排布，便于空状态填满剩余高度
+  > .page-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :deep(.el-empty) {
+    flex: 1;
+    padding: 0;
+  }
+
+  @media (max-width: $breakpoint-md) {
+    grid-template-columns: 1fr;
+  }
+}
+
 .dict-items {
   &__title {
     font-size: 15px;
