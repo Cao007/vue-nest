@@ -39,12 +39,13 @@ pnpm docs:preview  # 预览构建产物 http://localhost:4173
 
 ## 文档入口
 
-| 文档                                                                     | 说明                                                                  |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| [架构设计](./architecture.md)                                            | 前后端请求链路、鉴权与缓存、国际化、新增业务模块步骤、扩展点          |
-| [开发指南](./development.md)                                             | 环境变量、常用脚本、数据库与迁移、代码与样式约定、冒烟测试、CI        |
-| [接口文档](./api.md)                                                     | 统一响应与错误码、认证流程、接口一览、OpenAPI 与 Apifox 同步          |
-| [模块实现](./modules/index.md)                                           | 认证、权限、字典参数、文件、定时任务、日志、仪表盘、前端公共机制      |
-| [前端组件](./components.md)                                              | DataTable、TableColumnSetting、Pagination、DictTag 与 useTableColumns |
-| [部署运维](./deployment.md)                                              | 生产编排、环境配置、首次初始化、发布回滚、SSH 隧道、排障与文档站部署  |
-| [贡献指南](https://github.com/Cao007/vue-nest/blob/main/CONTRIBUTING.md) | 分支与提交规范、提交前检查、PR 检查清单                               |
+| 文档                                                                     | 说明                                                                               |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| [架构设计](./architecture.md)                                            | 前后端请求链路、鉴权与缓存、国际化、新增业务模块步骤、扩展点                       |
+| [开发指南](./development.md)                                             | 环境变量、常用脚本、数据库与迁移、代码与样式约定、冒烟测试、CI                     |
+| [接口文档](./api.md)                                                     | 统一响应与错误码、认证流程、接口一览、OpenAPI 与 Apifox 同步                       |
+| [后端模块开发](./modules/index.md)                                       | 新增模块步骤与代码模板、代码归属，以及各模块使用与实现流程                         |
+| [前端页面开发](./modules/frontend-dev.md)                                | 新增页面步骤、接口封装、列表页模板、文案与样式约定                                 |
+| [前端组件](./components/index.md)                                        | DataTable、TableColumnSetting、Pagination、DictTag 与 useTableColumns 的使用与 API |
+| [部署运维](./deployment.md)                                              | 生产编排、环境配置、首次初始化、发布回滚、SSH 隧道、排障与文档站部署               |
+| [贡献指南](https://github.com/Cao007/vue-nest/blob/main/CONTRIBUTING.md) | 分支与提交规范、提交前检查、PR 检查清单                                            |

@@ -1,6 +1,6 @@
 # 前端公共机制
 
-前端除页面外的核心机制：统一请求与静默刷新、动态路由与守卫、权限指令、表格列偏好、字典缓存、国际化。页面开发约定见 [开发指南 · 前端约定](../development.md#前端约定)。
+前端除页面外的核心机制：统一请求与静默刷新、动态路由与守卫、权限指令、表格列偏好、字典缓存、国际化。新增页面的步骤与代码模板见 [前端页面开发](./frontend-dev.md)，页面开发约定见 [开发指南 · 前端约定](../development.md#前端约定)。
 
 ## 请求与静默刷新
 
@@ -47,7 +47,7 @@ flowchart TD
 
 ## 通用组件
 
-`DataTable`、`TableColumnSetting`、`Pagination`、`DictTag` 与 `useTableColumns` 的职责、Props / Events / 插槽、列偏好持久化与列表页标准示例，统一见 [前端组件文档](../components.md)。
+`DataTable`、`TableColumnSetting`、`Pagination`、`DictTag` 与 `useTableColumns` 的职责、API、列偏好持久化与列表页标准示例，统一见 [前端组件文档](../components/index.md)。
 
 ## 字典缓存
 

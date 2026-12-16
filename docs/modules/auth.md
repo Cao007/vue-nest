@@ -2,6 +2,18 @@
 
 负责登录、图形验证码、JWT 双 Token 签发与刷新、Redis 会话管理、退出与个人资料维护。登录态同时出现在服务端 `AuthService` 与前端 `request.ts` 两段逻辑中。
 
+## 快速使用
+
+认证模块通常不需要改代码，按场景调整配置或复用已有方法即可：
+
+| 场景             | 做法                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| 新增登录方式     | 在 `AuthService` 中复用 `issueTokens` 与写入 `auth:session:{userId}` 的逻辑，自动兼容守卫、踢人下线与前端刷新 |
+| 调整登录态时长   | 修改 `JWT_ACCESS_EXPIRES_IN`、`JWT_REFRESH_EXPIRES_IN`，会话 TTL 与前端 `expiresIn` 自动跟随；无需改代码      |
+| 开关图形验证码   | 修改 `CAPTCHA_ENABLED`，接口冒烟脚本要求被测实例为 `false`                                                    |
+| 保护业务接口     | 全局默认要求登录；公开接口在 Controller 方法加 `@Public()`；登录用户额外校验权限时加 `@Perms()`               |
+| 获取当前登录用户 | 在 Controller 参数中使用 `@CurrentUser('userId') userId: number`                                              |
+
 ## 关键文件
 
 | 文件                                              | 说明                                                                |
@@ -93,9 +105,3 @@ sequenceDiagram
 - `PUT /auth/password`：校验原密码 → 校验新旧密码不同 → 更新散列 → 删除会话强制重新登录。
 - `GET /auth/profile`：调用 `PermissionService.getUserAccess` 返回用户信息、角色编码、是否超管、权限码与菜单树；权限聚合细节见 [权限与用户模块](./rbac.md)。
 - `PUT /auth/profile`：仅允许更新当前登录用户的头像字段，接口带 `@Log('个人中心', '更新头像')`。
-
-## 扩展方式
-
-- **新增登录方式**（如短信 / 第三方登录）：在 `AuthService` 中复用 `issueTokens` 与写入会话的逻辑，保持最终都落到 `auth:session:{userId}`，即可自动兼容守卫、踢人下线与前端刷新逻辑。
-- **调整登录态时长**：修改 `JWT_ACCESS_EXPIRES_IN`、`JWT_REFRESH_EXPIRES_IN` 即可，会话 TTL 与前端 `expiresIn` 会随之变化；无需改代码。
-- **关闭 / 开启验证码**：`CAPTCHA_ENABLED`，接口冒烟脚本要求被测实例关闭验证码。

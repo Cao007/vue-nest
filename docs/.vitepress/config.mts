@@ -54,7 +54,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
   {
     text: '后端模块',
     items: [
-      { text: '模块总览', link: '/modules/' },
+      { text: '开发入门与模板', link: '/modules/' },
       { text: '认证 auth', link: '/modules/auth' },
       { text: '权限与用户 rbac', link: '/modules/rbac' },
       { text: '字典与参数 dict-config', link: '/modules/dict-config' },
@@ -67,8 +67,14 @@ const sidebar: DefaultTheme.SidebarItem[] = [
   {
     text: '前端',
     items: [
+      { text: '页面开发入门', link: '/modules/frontend-dev' },
       { text: '公共机制', link: '/modules/frontend-core' },
-      { text: '通用组件', link: '/components' }
+      { text: '组件总览', link: '/components/' },
+      { text: 'DataTable', link: '/components/data-table' },
+      { text: 'TableColumnSetting', link: '/components/table-column-setting' },
+      { text: 'Pagination', link: '/components/pagination' },
+      { text: 'DictTag', link: '/components/dict-tag' },
+      { text: 'useTableColumns', link: '/components/use-table-columns' }
     ]
   },
   {
@@ -105,7 +111,7 @@ const vitepressConfig = withMermaid(
         { text: '开发', link: '/development' },
         { text: '接口', link: '/api' },
         { text: '模块', link: '/modules/' },
-        { text: '前端', link: '/modules/frontend-core' },
+        { text: '前端', link: '/modules/frontend-dev' },
         { text: '部署', link: '/deployment' },
         { text: 'GitHub', link: REPO_URL }
       ],

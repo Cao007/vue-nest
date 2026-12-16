@@ -2,6 +2,31 @@
 
 实现菜单 / 按钮级 RBAC：用户关联角色、角色关联菜单，菜单中的 `permission` 字段作为权限码，由 `PermissionService` 聚合后供后端守卫与前端页面共同消费。
 
+## 快速使用
+
+### 给接口加权限
+
+1. Controller 方法加 `@Perms('模块:资源:动作')`，可传多个权限码，满足任意一个即可。
+2. 在「系统管理 → 菜单管理」新增 `button` 类型菜单，或在 `apps/server/src/database/seed.ts` 的 `MENU_SEEDS` 中补充（两者需保持一致）。
+3. 在「角色管理 → 分配权限」勾选该按钮并重新登录；超管无需授权，直接放行。
+
+新增业务模块的完整菜单与权限写法见 [后端模块开发 · 配置菜单与权限](./index.md#新增一个业务模块)。
+
+### 前端按钮权限
+
+```html
+<el-button v-perms="'system:user:create'">新增</el-button>
+<el-button v-perms="['system:user:update', 'system:user:reset']">编辑</el-button>
+```
+
+### 权限数据变更后刷新缓存
+
+用户、角色、菜单及其关联关系变化时需调用 `PermissionService.bumpVersion()` 自增权限版本号（管理端各 Service 已内置调用）；自定义模块若改动权限相关表，也要在写操作后调用。
+
+### 数据权限（预留）
+
+当前仅做菜单 / 按钮级校验；如需部门数据范围，可在 `PermissionService` 的权限快照中增加数据范围字段，并在 Service 层拼接查询条件。
+
 ## 关键文件
 
 | 文件                                                        | 说明                                                    |
@@ -114,15 +139,4 @@ flowchart TD
 
 ### 按钮级权限指令
 
-`v-perms` 在元素挂载时读取 `permissionStore`：超管直接保留元素；否则支持字符串或数组（任意一个满足即可），无权限时从 DOM 移除元素。用法：
-
-```html
-<el-button v-perms="'system:user:create'">新增</el-button>
-<el-button v-perms="['system:user:update', 'system:user:reset']">编辑</el-button>
-```
-
-## 扩展方式
-
-- **新增受控接口**：Controller 方法加 `@Perms('模块:资源:动作')`，在菜单管理或 `seed.ts` 中配置对应 `button` 菜单并授权给角色即可。
-- **新增业务模块的权限资源**：按 [架构设计 · 新增一个业务模块](../architecture.md#新增一个业务模块) 同时补充后端模块、前端页面、菜单与权限码。
-- **数据权限（预留）**：当前仅做菜单 / 按钮级校验；如需部门数据范围，可在 `PermissionService` 的权限快照中增加数据范围字段，在 Service 层拼接查询条件。
+`v-perms` 在元素挂载时读取 `permissionStore`：超管直接保留元素；否则支持字符串或数组（任意一个满足即可），无权限时从 DOM 移除元素。用法见上方 [快速使用 · 前端按钮权限](#前端按钮权限)。

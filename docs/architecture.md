@@ -60,6 +60,8 @@ apps/server/src
 
 ## 前端
 
+新增页面的步骤、文件归属与代码模板见 [前端页面开发](./modules/frontend-dev.md)。
+
 ### 登录与权限链路
 
 ```
@@ -98,14 +100,7 @@ apps/web/src
 
 ### 新增一个业务模块
 
-以「公告管理」为例：
-
-1. **后端**：在 `apps/server/src/modules` 下新建 `notice`，按 `user` 模块拆分 `entities / dto / service / controller / module`。
-2. **注册**：把 `NoticeModule` 加入 `app.module.ts` 的 `imports`。
-3. **权限码**：Controller 上使用 `@Perms('notice:notice:list')` 等；写操作加 `@Log('公告管理', '新增公告')`。
-4. **菜单**：登录 admin，在「系统管理 → 菜单管理」新增目录/页面/按钮，页面组件填 `notice/index`，按钮填权限码；或直接修改 `apps/server/src/database/seed.ts` 后重置数据库。
-5. **前端**：新建 `apps/web/src/views/notice/index.vue`，接口写到 `src/api/notice.ts`，按钮加 `v-perms`，文案同时补充 `zh-CN.ts` 与 `en-US.ts`。
-6. **授权**：在「角色管理 → 分配权限」勾选新菜单，重新登录即可看到。
+后端按 `modules/<name>/{entities,dto,service,controller,module}` 分层复制 `user` 模块并注册到 `app.module.ts`；再配置菜单、权限码与前端页面，最后在角色中授权。带完整代码模板与文件清单的步骤见 [后端模块开发 · 新增一个业务模块](./modules/index.md#新增一个业务模块)。
 
 > 前端不需要维护路由表：只要菜单配置的 `path` 与 `component` 正确，路由会在登录后自动挂载。
 
@@ -117,7 +112,7 @@ apps/web/src
 
 ## 模块实现文档
 
-各业务模块的实现细节按域拆分在 `docs/modules/` 下，包含关键文件、数据流与 Mermaid 流程图，入口见 [模块实现总览](./modules/index.md)；通用组件 API 见 [前端组件](./components.md)。
+各业务模块的开发模板、使用方式与实现细节按域拆分在 `docs/modules/` 下，入口见 [后端模块开发](./modules/index.md)；通用组件 API 见 [前端组件](./components/index.md)。
 
 ## 数据库与迁移
 

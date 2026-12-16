@@ -2,6 +2,29 @@
 
 任务定义保存在数据库 `sys_job`，应用启动时把启用任务注册为 CronJob；到点触发时只负责入队 BullMQ，由队列 Worker 统一执行处理器并回写执行统计。
 
+## 快速使用
+
+### 新增一个定时任务处理器
+
+1. 在 `apps/server/src/modules/job/job-handler.registry.ts` 的 `JobHandlerRegistry.onModuleInit()` 中注册：
+
+   ```ts
+   this.register('my-handler', async ({ job, params }) => {
+     const days = Number(params.days ?? 7);
+     // 通过注入的 Service 完成业务
+     return `任务 ${job.id} 执行完成，参数 days=${days}`;
+   });
+   ```
+
+2. 处理器内部通过注入的 Service 完成业务；返回值会写入日志，异常直接抛出即可被 Worker 捕获。
+3. 在管理端「定时任务」新增任务，选择该 handler，填写 6 位 Cron 表达式（秒 分 时 日 月 周）与可选 JSON 参数。
+4. 如需默认随环境初始化，同步补充 `apps/server/src/database/seed.ts` 中的示例任务。
+
+### 在业务代码中执行/清理
+
+- 管理端可随时启停任务或手动触发 `POST /system/jobs/:id/run`，与 Cron 到点走同一入队路径。
+- 内置处理器已覆盖心跳、清理操作日志、清理登录日志与刷新权限缓存，可直接在管理端选用，见 [内置处理器](#内置处理器)。
+
 ## 关键文件
 
 | 文件                                                  | 说明                                                   |
@@ -69,12 +92,5 @@ sequenceDiagram
 | `refresh-permission-cache` | 调用 `PermissionService.bumpVersion()` 刷新权限缓存版本 |
 
 `GET /system/jobs/handlers` 返回当前可选的处理器标识，供管理端下拉选择。
-
-## 新增一个定时任务处理器
-
-1. 在 `JobHandlerRegistry.onModuleInit()` 中调用 `this.register('my-handler', async ({ job, params }) => { ...; return '执行结果描述'; })`。
-2. 处理器内部通过注入的 Service 完成业务；返回值会写入日志，异常直接抛出即可被 Worker 捕获。
-3. 在管理端「定时任务」新增任务，选择该 handler，填写 Cron 表达式与可选 JSON 参数。
-4. 如需默认随环境初始化，可同步补充 `apps/server/src/database/seed.ts` 中的示例任务。
 
 > `apps/server` 的 `cron` 依赖锁定 `4.4.0`，不要升级，否则会与 `@nestjs/schedule` 产生类型冲突。

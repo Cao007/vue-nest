@@ -55,18 +55,19 @@ pnpm dev
 
 ## 文档导航
 
-| 文档                                     | 内容                                                                                 |
-| ---------------------------------------- | ------------------------------------------------------------------------------------ |
-| [架构设计](./docs/architecture.md)       | 前后端请求链路、鉴权与缓存、国际化、新增业务模块步骤、已知扩展点                     |
-| [模块实现](./docs/modules/index.md)      | 各业务模块实现流程与 Mermaid 流程图（认证、权限、文件、任务、日志等）                |
-| [前端组件](./docs/components.md)         | DataTable、TableColumnSetting、Pagination、DictTag 与 useTableColumns                |
-| [文档站（VitePress）](./docs/index.md)   | 本地执行 `pnpm docs:dev`（http://localhost:5174）启动带搜索与 Mermaid 渲染的在线预览 |
-| [开发指南](./docs/development.md)        | 环境变量、常用脚本、数据库与迁移、代码与样式约定、冒烟测试、CI 门禁                  |
-| [接口文档](./docs/api.md)                | 统一响应与错误码、认证流程、接口一览、OpenAPI 导出与 Apifox 同步                     |
-| [部署运维](./docs/deployment.md)         | 生产编排、环境配置、首次初始化、域名与 HTTPS、发布回滚、SSH 隧道、排障               |
-| [贡献指南](./CONTRIBUTING.md)            | 分支与提交规范、提交前检查、Pull Request 检查清单                                    |
-| [AGENTS.md](./AGENTS.md)                 | 面向 AI 编程代理的协作约定                                                           |
-| [docs/openapi.json](./docs/openapi.json) | 由 `pnpm openapi:export` 生成的 OpenAPI 3 快照                                       |
+| 文档                                           | 内容                                                                                         |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| [架构设计](./docs/architecture.md)             | 前后端请求链路、鉴权与缓存、国际化、新增业务模块步骤、已知扩展点                             |
+| [后端模块开发](./docs/modules/index.md)        | 新增模块步骤与代码模板、代码归属，以及各模块使用与实现流程（认证、权限、文件、任务、日志等） |
+| [前端页面开发](./docs/modules/frontend-dev.md) | 新增页面步骤、接口封装、列表页模板、文案与样式约定                                           |
+| [前端组件](./docs/components/index.md)         | DataTable、TableColumnSetting、Pagination、DictTag 与 useTableColumns                        |
+| [文档站（VitePress）](./docs/index.md)         | 本地执行 `pnpm docs:dev`（http://localhost:5174）启动带搜索与 Mermaid 渲染的在线预览         |
+| [开发指南](./docs/development.md)              | 环境变量、常用脚本、数据库与迁移、代码与样式约定、冒烟测试、CI 门禁                          |
+| [接口文档](./docs/api.md)                      | 统一响应与错误码、认证流程、接口一览、OpenAPI 导出与 Apifox 同步                             |
+| [部署运维](./docs/deployment.md)               | 生产编排、环境配置、首次初始化、域名与 HTTPS、发布回滚、SSH 隧道、排障                       |
+| [贡献指南](./CONTRIBUTING.md)                  | 分支与提交规范、提交前检查、Pull Request 检查清单                                            |
+| [AGENTS.md](./AGENTS.md)                       | 面向 AI 编程代理的协作约定                                                                   |
+| [docs/openapi.json](./docs/openapi.json)       | 由 `pnpm openapi:export` 生成的 OpenAPI 3 快照                                               |
 
 ## 贡献
 

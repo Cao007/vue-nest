@@ -120,6 +120,8 @@ pnpm --filter @admin/server migration:revert  # 回滚最后一次迁移
 
 ### 前端约定
 
+新增页面的完整步骤与代码模板见 [前端页面开发](./modules/frontend-dev.md)。
+
 - **国际化**：新增文案需同时补充 `apps/web/src/locales/zh-CN.ts` 与 `en-US.ts`（键结构由类型约束）；组件内用 `useI18n()` 的 `t()`，组件外用 `utils/i18n.ts` 的 `translate()`；表格列标题传 `labelKey`；内置菜单翻译在 `locales/menu.ts` 维护 `path → key` 映射。
 - **列表页**：统一使用 `DataTable` 组件配合 `useTableColumns` composable 实现列显示隐藏与拖拽排序，列名即插槽名，其余属性透传给 `el-table`。列偏好按表名仅将差异持久化到 `localStorage`，新增列自动追加到末尾。
 - **空行守卫**：Element Plus 会使用空 row 预渲染列插槽，插槽内容需加空值守卫，避免组件拿到 `undefined` 报错或误发请求。

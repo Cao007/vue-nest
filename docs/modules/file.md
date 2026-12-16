@@ -2,6 +2,24 @@
 
 提供统一的文件上传能力：校验文件大小与扩展名后，按 `STORAGE_TYPE` 交给本地磁盘或 S3 兼容对象存储适配器保存，并返回可直接访问的 URL。
 
+## 快速使用
+
+### 上传文件
+
+前端直接复用 `apps/web/src/api/file.ts` 的 `uploadFile(file)`，后端对应接口为 `POST /system/files/upload`（multipart 字段 `file`），返回 `{ url, path, name, size, mimeType }`。
+
+### 切换存储方式
+
+修改 `STORAGE_TYPE`：`local` 写本地 `UPLOAD_DIR` 并由后端静态中间件 / Nginx 提供 `/uploads/` 访问；`oss` 走 S3 兼容对象存储（RustFS / MinIO / 云 OSS）。`oss` 模式下浏览器可达地址由 `OSS_PUBLIC_URL` 决定，生产必须配置公网域名或 CDN。
+
+### 新增存储类型
+
+1. 实现 `StorageAdapter` 接口的 `save` 与 `remove` 方法；
+2. 在 `FileModule` 中注册适配器，并在 `StorageService` 构造时按配置选择；
+3. 补充对应的环境变量与配置映射。
+
+不要在 Controller 或业务 Service 中判断存储类型，也不要绕过 `StorageService` 直接写文件。
+
 ## 关键文件
 
 | 文件                                                            | 说明                                                    |
@@ -84,13 +102,3 @@ sequenceDiagram
 - `OSS_FORCE_PATH_STYLE`：RustFS / MinIO 为 `true`，云厂商 OSS（S3 兼容模式）通常为 `false`。
 - URL 拼接：优先 `OSS_PUBLIC_URL`，为空时回退为 `{OSS_ENDPOINT}/{OSS_BUCKET}/{key}`。生产环境 `OSS_ENDPOINT` 是集群内部地址（如 `http://rustfs:9000`），必须配置浏览器可达的 `OSS_PUBLIC_URL`（公网域名或 CDN），否则前端拿到的图片地址无法访问；`STORAGE_TYPE=local` 时该变量请置空以通过部署占位符校验。
 - `remove(path)` 删除对应对象，失败只记录警告。
-
-## 扩展方式
-
-新增存储类型（如 COS、自建文件服务）只需：
-
-1. 实现 `StorageAdapter` 接口的 `save` 与 `remove` 方法；
-2. 在 `FileModule` 中注册适配器，并在 `StorageService` 构造时按配置选择；
-3. 补充对应的环境变量与配置映射。
-
-不要在 Controller 或业务 Service 中判断存储类型，也不要绕过 `StorageService` 直接写文件。

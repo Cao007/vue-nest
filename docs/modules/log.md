@@ -2,6 +2,29 @@
 
 提供操作日志与登录日志两类审计记录：操作日志由 `@Log()` 装饰器配合全局拦截器异步落库；登录日志在登录成功 / 失败分支由 `AuthService` 主动记录。写入路径全部为「fire and forget」，日志失败不影响主流程。
 
+## 快速使用
+
+### 给接口加操作日志
+
+在 Controller 的**写操作**或敏感读操作上标注 `@Log('模块中文名', '动作')`，由全局拦截器自动记录成功与失败请求：
+
+```ts
+@Post()
+@Perms('business:notice:create')
+@Log('公告管理', '新增公告')
+create(@Body() dto: CreateNoticeDto) {
+  return this.noticeService.create(dto);
+}
+```
+
+- 仅写操作与敏感读操作标注即可，避免给高频列表查询增加无意义日志量。
+- 请求参数会自动脱敏（`password`、`token`、`secret`、`credential` 等字段替换为 `******`）；新增敏感字段不在覆盖范围时，在 `apps/server/src/common/utils/request.util.ts` 的 `maskSensitive` 中补充规则。
+- 登录日志无需手动标注，由 `AuthService` 在登录成功 / 失败分支自动记录。
+
+### 查看与清理
+
+在「系统管理 → 操作日志 / 登录日志」按条件分页查询或清空；定时清理见 [定时任务模块 · 内置处理器](./job.md#内置处理器)。日志写入是异步的，对时序敏感的场景（如自动化断言）请稍候再查。
+
 ## 关键文件
 
 | 文件                                                                       | 说明                                                  |
@@ -69,9 +92,4 @@ sequenceDiagram
 - `DELETE /system/logs/operations`、`DELETE /system/logs/logins`：清空对应表全部记录。
 - 定时清理：内置任务处理器 `clean-operation-log`（默认保留 90 天）与 `clean-login-log`（默认保留 180 天），见 [定时任务模块](./job.md#内置处理器)。
 - 仪表盘统计的「今日登录数」与「登录趋势」直接基于 `sys_login_log` 中 `status=1` 的记录，见 [仪表盘模块](./dashboard.md)。
-
-## 使用约定
-
-- 仅在**写操作**与敏感读操作上标注 `@Log()`，避免给高频列表查询增加无意义日志量与存储开销。
-- 新增敏感字段（如验证码、密钥字段）若不在正则覆盖范围内，应在 `maskSensitive` 中补充匹配规则。
 - 日志表随时间增长较快，生产环境建议配置清理任务或定期归档。

@@ -2,6 +2,12 @@
 
 为首页仪表盘提供只读统计数据：概览卡片、在线人数、最近 N 天登录趋势与最近登录 / 操作动态。
 
+## 快速使用
+
+- **新增概览指标**：在 `DashboardService.overview()` 的 `Promise.all` 中增加查询并补充返回字段，再在前端 `apps/web/src/views/dashboard/index.vue` 增加对应卡片；保持并行查询，避免串行拖慢首屏。
+- **新增趋势维度**：参照 `loginTrend` 的「SQL 分组 + 内存补零」写法，并对时间范围参数做上下限校验。
+- **按权限控制访问**：接口当前仅要求登录；如需权限控制，在 Controller 方法补充 `@Perms()` 并在菜单中配置对应权限码。
+
 ## 关键文件
 
 | 文件                                                        | 说明                                                |
@@ -34,9 +40,3 @@ flowchart LR
 
 - `GET /dashboard/recent-logins`：最近 6 条登录日志（按 id 倒序）。
 - `GET /dashboard/recent-operations`：最近 6 条操作日志（按 id 倒序）。
-
-## 扩展方式
-
-- **新增概览指标**：在 `overview()` 的 `Promise.all` 中增加查询并补充返回字段，前端在 `views/dashboard/index.vue` 中增加对应卡片即可；注意保持并行查询，避免串行拖慢首屏。
-- **新增趋势维度**：参照 `loginTrend` 的「SQL 分组 + 内存补零」写法，注意对时间范围参数做上下限校验。
-- **权限控制**：当前接口仅要求登录；如需按权限控制仪表盘访问，在 Controller 方法上补充 `@Perms()` 并在菜单中配置对应权限码即可。
