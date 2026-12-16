@@ -75,6 +75,12 @@ const enUS: MessageSchema = {
     settingTip: 'Drag to reorder columns'
   },
 
+  tagsView: {
+    closeCurrent: 'Close Current',
+    closeOthers: 'Close Others',
+    closeAll: 'Close All'
+  },
+
   request: {
     failed: 'Request failed',
     failedWithStatus: 'Request failed ({status})',

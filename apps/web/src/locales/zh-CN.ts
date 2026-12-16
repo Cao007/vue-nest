@@ -73,6 +73,12 @@ export default {
     settingTip: '拖动可调整列顺序'
   },
 
+  tagsView: {
+    closeCurrent: '关闭当前',
+    closeOthers: '关闭其他',
+    closeAll: '关闭全部'
+  },
+
   request: {
     failed: '请求失败',
     failedWithStatus: '请求失败（{status}）',

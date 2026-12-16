@@ -1,6 +1,7 @@
 import { getProfile, login as loginApi, logout as logoutApi } from '@/api/auth';
 import type { LoginParams } from '@/api/auth';
 import type { ProfileResult } from '@/api/types';
+import { useTagsViewStore } from '@/store/tags-view';
 import { clearTokens, setTokens } from '@/utils/auth';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
@@ -34,6 +35,8 @@ export const useUserStore = defineStore('user', () => {
   function resetLocal(): void {
     clearTokens();
     profile.value = null;
+    // 退出或登录态失效时清空持久化页签，避免切换账号后残留
+    useTagsViewStore().reset();
   }
 
   return { profile, login, fetchProfile, logout, resetLocal };

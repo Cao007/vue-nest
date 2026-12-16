@@ -78,3 +78,4 @@ flowchart TD
 
 - `layout/index.vue` 由侧边栏、顶栏、多页签与内容区组成，侧边栏完全由权限 store 的菜单树渲染。
 - `store/tags-view.ts` 维护已访问页签，路由 `afterEach` 自动添加；`AppMain.vue` 已预留 keep-alive 接入位置。
+- 页签支持拖拽调整顺序（`moveViewTo`），右键可快捷关闭当前 / 其他 / 全部，首页等固定页签不可关闭。
