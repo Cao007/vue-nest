@@ -55,6 +55,9 @@ jobs:
       - name: 全量构建（shared → server → web）
         run: pnpm build
 
+      - name: 构建文档站
+        run: pnpm docs:build
+
   # 集成门禁：真实 MySQL/Redis 上初始化数据并跑接口冒烟
   api-smoke:
     name: API Smoke (MySQL + Redis)

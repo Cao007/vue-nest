@@ -16,6 +16,9 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/uploads/**',
       '**/coverage/**',
+      '**/.vitepress/cache/**',
+      '**/.vitepress/.temp/**',
+      '**/.vitepress/dist/**',
       '**/*.d.ts',
       'pnpm-lock.yaml'
     ]

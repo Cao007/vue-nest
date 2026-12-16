@@ -30,6 +30,7 @@ deploy/.env.prod
 
 # 文档与部署产物自身
 docs/openapi.json
+**/.vitepress
 docker-compose*.yml
 Dockerfile
 **/Dockerfile

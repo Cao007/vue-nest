@@ -1,6 +1,6 @@
 # AGENTS.md
 
-面向 AI 编程代理的协作约定。项目定位、目录结构、架构链路与快速开始见 [README.md](README.md)，本文只记录动手时容易踩空的点。
+面向 AI 编程代理的协作约定。项目定位与快速开始见 [README.md](README.md)，架构、开发、接口与部署细节见 [docs/architecture.md](docs/architecture.md) 等文档，本文只记录动手时容易踩空的点。
 
 ## 验证顺序
 
@@ -21,6 +21,8 @@ pnpm smoke                # 7 组接口断言
 ```
 
 `pnpm smoke` 默认打 `http://127.0.0.1:3000/api`，且要求该实例 `CAPTCHA_ENABLED=false`；换端口用 `API_BASE=http://127.0.0.1:3001/api pnpm smoke`。
+
+涉及 `docs/` 文档改动时追加 `pnpm docs:build`，VitePress 构建会校验站内死链与 Mermaid 配置。
 
 ## 硬约束
 

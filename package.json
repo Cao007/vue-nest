@@ -22,6 +22,9 @@
     "check": "pnpm lint && pnpm typecheck",
     "smoke": "bash scripts/ci-smoke.sh",
     "openapi:export": "bash scripts/export-openapi.sh",
+    "docs:dev": "vitepress dev docs --port 5174",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs --port 4173",
     "seed": "pnpm --filter @admin/server seed",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
@@ -32,12 +35,16 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "dayjs": "catalog:",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-vue": "^10.13.0",
     "globals": "^17.15.0",
+    "mermaid": "^11.17.2",
     "prettier": "^3.10.3",
     "typescript-eslint": "^8.76.0",
+    "vitepress": "^1.6.4",
+    "vitepress-plugin-mermaid": "^2.0.17",
     "vue-eslint-parser": "^10.5.1"
   }
 }

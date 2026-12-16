@@ -13,6 +13,10 @@ dist/
 .env.*.local
 deploy/.env.prod
 
+# 文档站构建产物
+docs/.vitepress/dist/
+docs/.vitepress/cache/
+
 # 运行时产物
 apps/server/uploads/
 logs/
