@@ -14,7 +14,7 @@
     "dev:server": "pnpm --filter @admin/server dev",
     "shared:build": "pnpm --filter @admin/shared build",
     "build": "pnpm -r build",
-    "typecheck": "pnpm -r typecheck",
+    "typecheck": "pnpm shared:build && pnpm -r typecheck",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
