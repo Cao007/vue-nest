@@ -580,8 +580,10 @@ async function seedJobs(): Promise<void> {
 async function main(): Promise<void> {
   console.log('开始初始化数据库…');
   await AppDataSource.initialize();
-  // 保证表结构存在（与开发环境 DB_SYNCHRONIZE=true 行为一致）
-  await AppDataSource.synchronize();
+  // 开发期自动补表；生产（DB_SYNCHRONIZE=false）依赖迁移，避免 seed 顺手改结构
+  if (process.env.DB_SYNCHRONIZE !== 'false') {
+    await AppDataSource.synchronize();
+  }
 
   await seedMenus();
   const { superRole, commonRole } = await seedRoles();
