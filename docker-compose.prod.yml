@@ -1,0 +1,95 @@
+# 生产环境一体化编排：MySQL + Redis + RustFS + 后端 + 前端(nginx)
+# 用法：bash scripts/deploy.sh  或  docker compose -f docker-compose.prod.yml up -d --build
+# 前置：cp deploy/.env.prod.example deploy/.env.prod 并按注释替换密钥
+name: admin-prod
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    # 提供 MYSQL_ROOT_PASSWORD / MYSQL_DATABASE / TZ
+    env_file:
+      - deploy/.env.prod
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+      - --max-connections=500
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    env_file:
+      - deploy/.env.prod
+    command: ['sh', '-c', 'exec redis-server --appendonly yes --requirepass "$${REDIS_PASSWORD}"']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli --no-auth-warning -a "$$REDIS_PASSWORD" ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # S3 兼容对象存储：STORAGE_TYPE=oss 时使用，仅集群内部访问
+  rustfs:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    # 提供 RUSTFS_ACCESS_KEY / RUSTFS_SECRET_KEY / RUSTFS_ADDRESS 等
+    env_file:
+      - deploy/.env.prod
+    volumes:
+      - rustfs-data:/data
+    command: ['/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -sf http://127.0.0.1:9000/health || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    image: admin-scaffold/server:prod
+    restart: unless-stopped
+    env_file:
+      - deploy/.env.prod
+    expose:
+      - '3000'
+    volumes:
+      # STORAGE_TYPE=local 时上传文件落盘位置（相对 process.cwd() = /app/apps/server）
+      - uploads:/app/apps/server/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: admin-scaffold/web:prod
+    restart: unless-stopped
+    ports:
+      - '80:80'
+    depends_on:
+      - server
+
+volumes:
+  mysql-data:
+  redis-data:
+  rustfs-data:
+  uploads:

@@ -1,0 +1,35 @@
+# 依赖与构建产物（镜像内重新安装、重新构建）
+node_modules
+.pnpm-store
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/.vite
+
+# 版本库与编辑器
+.git
+.gitignore
+.github
+.idea
+.vscode
+.DS_Store
+
+# 运行时产物
+apps/server/uploads
+uploads
+logs
+*.log
+coverage
+
+# 环境变量与本地密钥（连模板一起排除，镜像内不需要）
+.env
+.env.*
+**/.env
+**/.env.*
+deploy/.env.prod
+
+# 文档与部署产物自身
+docs/openapi.json
+docker-compose*.yml
+Dockerfile
+**/Dockerfile
