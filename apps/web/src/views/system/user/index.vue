@@ -242,7 +242,7 @@ const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('sy
   },
   { key: 'status', labelKey: 'system.user.columns.status', width: 90 },
   { key: 'lastLoginAt', labelKey: 'system.user.columns.lastLoginAt', width: 170 },
-  { key: 'actions', labelKey: 'system.user.columns.actions', width: 300, fixed: 'right' }
+  { key: 'actions', labelKey: 'system.user.columns.actions', width: 360, fixed: 'right' }
 ]);
 
 const loading = ref(false);

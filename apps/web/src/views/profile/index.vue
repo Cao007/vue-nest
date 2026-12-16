@@ -63,7 +63,7 @@
         style="margin-bottom: 20px"
       />
 
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="110px" style="max-width: 460px">
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="140px" style="max-width: 500px">
         <el-form-item :label="t('profile.oldPassword')" prop="oldPassword">
           <el-input
             v-model="form.oldPassword"
@@ -200,11 +200,19 @@ async function handleSubmit(): Promise<void> {
 .avatar-upload {
   cursor: pointer;
 
+  // el-upload 默认横向内联排版，改为纵向让提示文案显示在头像下方
+  :deep(.el-upload) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
   .avatar-tip {
     margin-top: 6px;
     font-size: 12px;
     color: var(--el-text-color-secondary);
     text-align: center;
+    white-space: nowrap;
   }
 }
 

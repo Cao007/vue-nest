@@ -69,6 +69,7 @@
 <script setup lang="ts">
 import { getLoginTrend, getOverview, getRecentLogins } from '@/api/dashboard';
 import type { LoginLogItem, OverviewStats, TrendPoint } from '@/api/types';
+import { useAppStore } from '@/store/app';
 import { usePermissionStore } from '@/store/permission';
 import { formatDateTime } from '@/utils/format';
 import * as echarts from 'echarts';
@@ -77,6 +78,7 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
+const appStore = useAppStore();
 const permissionStore = usePermissionStore();
 const { t, locale } = useI18n();
 
@@ -96,6 +98,7 @@ const trend = ref<TrendPoint[]>([]);
 
 const chartRef = ref<HTMLElement>();
 let chart: echarts.ECharts | null = null;
+let chartObserver: ResizeObserver | null = null;
 
 const statCards = computed(() => [
   {
@@ -143,16 +146,32 @@ function renderChart(): void {
   if (!chartRef.value) return;
   if (!chart) chart = echarts.init(chartRef.value);
 
+  const dark = appStore.dark;
+  const axisTextColor = dark ? '#a3a6ad' : '#606266';
+  const axisLineColor = dark ? '#3a3a3f' : '#c9d1e0';
+  const splitLineColor = dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(140, 150, 170, 0.18)';
+
   chart.setOption({
     grid: { left: 40, right: 20, top: 30, bottom: 30 },
-    tooltip: { trigger: 'axis' },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: dark ? '#1f1f23' : '#ffffff',
+      borderColor: dark ? '#3a3a3f' : '#e4e7ed',
+      textStyle: { color: dark ? '#e5eaf3' : '#303133' }
+    },
     xAxis: {
       type: 'category',
       boundaryGap: false,
       data: trend.value.map((item) => item.date),
-      axisLine: { lineStyle: { color: '#c9d1e0' } }
+      axisLine: { lineStyle: { color: axisLineColor } },
+      axisLabel: { color: axisTextColor }
     },
-    yAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: 'rgba(140,150,170,0.18)' } } },
+    yAxis: {
+      type: 'value',
+      minInterval: 1,
+      axisLabel: { color: axisTextColor },
+      splitLine: { lineStyle: { color: splitLineColor } }
+    },
     series: [
       {
         name: t('dashboard.loginCount'),
@@ -183,8 +202,8 @@ function resizeChart(): void {
   chart?.resize();
 }
 
-// 切换语言后刷新图表内的系列名称
-watch(locale, () => {
+// 切换语言或明暗主题后刷新图表内的文案与配色
+watch([locale, () => appStore.dark], () => {
   if (chart) renderChart();
 });
 
@@ -199,10 +218,17 @@ onMounted(async () => {
   }
   await loadTrend();
   window.addEventListener('resize', resizeChart);
+  // 侧边栏折叠 / 展开会改变容器宽度，使用 ResizeObserver 让图表自适应
+  if (chartRef.value) {
+    chartObserver = new ResizeObserver(resizeChart);
+    chartObserver.observe(chartRef.value);
+  }
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', resizeChart);
+  chartObserver?.disconnect();
+  chartObserver = null;
   chart?.dispose();
   chart = null;
 });

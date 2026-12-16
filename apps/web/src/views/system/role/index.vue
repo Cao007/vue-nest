@@ -171,7 +171,7 @@ const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('sy
     showOverflowTooltip: true
   },
   { key: 'createdAt', labelKey: 'system.role.columns.createdAt', width: 170 },
-  { key: 'actions', labelKey: 'system.role.columns.actions', width: 240, fixed: 'right' }
+  { key: 'actions', labelKey: 'system.role.columns.actions', width: 280, fixed: 'right' }
 ]);
 
 const loading = ref(false);
