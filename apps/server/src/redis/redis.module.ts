@@ -1,0 +1,10 @@
+import { Global, Module } from '@nestjs/common';
+import { RedisService } from './redis.service';
+
+/** 全局 Redis 模块：缓存、会话、验证码、限流都基于它 */
+@Global()
+@Module({
+  providers: [RedisService],
+  exports: [RedisService]
+})
+export class RedisModule {}

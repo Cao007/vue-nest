@@ -1,0 +1,17 @@
+# 构建产物与依赖
+node_modules/
+dist/
+coverage/
+pnpm-lock.yaml
+
+# 运行时产物
+apps/server/uploads/
+logs/
+*.log
+*.tsbuildinfo
+
+# 环境变量与系统文件
+.env
+.env.*
+!.env.example
+.DS_Store

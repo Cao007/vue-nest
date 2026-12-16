@@ -1,0 +1,62 @@
+/**
+ * 前后端共享的类型与常量。
+ * 修改后需重新构建（pnpm shared:build），后端 ts 编译与前端构建都会引用 dist 产物。
+ */
+
+/** 统一响应结构：所有接口（除静态资源）都会返回该结构 */
+export interface ApiResponse<T = unknown> {
+  /** 业务状态码，0 表示成功 */
+  code: number;
+  message: string;
+  data: T;
+  timestamp: number;
+}
+
+/** 业务状态码：HTTP 状态码负责传输层语义，这里负责业务语义 */
+export enum BusinessCode {
+  SUCCESS = 0,
+  /** 参数校验失败 */
+  BAD_REQUEST = 10000,
+  VALIDATION_FAILED = 10001,
+  /** 未登录 / token 无效 */
+  UNAUTHORIZED = 10100,
+  /** token 过期，前端可尝试刷新 */
+  TOKEN_EXPIRED = 10101,
+  /** 验证码错误或已过期 */
+  CAPTCHA_INVALID = 10102,
+  /** 已登录但无权限 */
+  FORBIDDEN = 10300,
+  NOT_FOUND = 10400,
+  CONFLICT = 10409,
+  INTERNAL_ERROR = 10500,
+  LOGIN_FAILED = 10501,
+  ACCOUNT_DISABLED = 10502,
+  BUSINESS_ERROR = 10503
+}
+
+/** 分页查询基础参数 */
+export interface PageQuery {
+  page?: number;
+  pageSize?: number;
+}
+
+/** 分页返回结构 */
+export interface PageResult<T> {
+  list: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** 默认分页大小 */
+export const DEFAULT_PAGE_SIZE = 10;
+
+/** 单页最大条数，避免恶意拉取全表 */
+export const MAX_PAGE_SIZE = 200;
+
+/** 前端本地存储 key */
+export const ACCESS_TOKEN_KEY = 'admin_access_token';
+export const REFRESH_TOKEN_KEY = 'admin_refresh_token';
+
+/** 超级管理员角色编码：拥有全部权限 */
+export const SUPER_ADMIN_ROLE = 'super_admin';

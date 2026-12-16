@@ -1,0 +1,169 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master, develop]
+  workflow_dispatch:
+
+# 同一分支的新提交自动取消上一次未完成的流水线
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  # 静态门禁：代码规范 + 类型 + 全量构建
+  quality:
+    name: Lint / Format / Typecheck / Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.29.3
+          run_install: false
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: ESLint 检查
+        run: pnpm lint
+
+      - name: Prettier 格式校验
+        run: pnpm format:check
+
+      - name: TypeScript 类型检查
+        run: pnpm typecheck
+
+      - name: 全量构建（shared → server → web）
+        run: pnpm build
+
+  # 集成门禁：真实 MySQL/Redis 上初始化数据并跑接口冒烟
+  api-smoke:
+    name: API Smoke (MySQL + Redis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root123456
+          MYSQL_DATABASE: admin_scaffold
+          TZ: Asia/Shanghai
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot123456"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      NODE_ENV: test
+      PORT: '3000'
+      API_PREFIX: api
+      SWAGGER_ENABLED: 'false'
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_USERNAME: root
+      DB_PASSWORD: root123456
+      DB_DATABASE: admin_scaffold
+      DB_SYNCHRONIZE: 'true'
+      DB_LOGGING: 'false'
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '6379'
+      REDIS_DB: '0'
+      JWT_ACCESS_SECRET: ci_access_secret_at_least_32_chars_long
+      JWT_REFRESH_SECRET: ci_refresh_secret_at_least_32_chars_long
+      JWT_ACCESS_EXPIRES_IN: 2h
+      JWT_REFRESH_EXPIRES_IN: 7d
+      CAPTCHA_ENABLED: 'false'
+      STORAGE_TYPE: local
+      UPLOAD_DIR: uploads
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.29.3
+          run_install: false
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 构建后端
+        run: |
+          pnpm shared:build
+          pnpm --filter @admin/server build
+
+      - name: 初始化数据库
+        run: pnpm seed
+
+      - name: 启动后端
+        working-directory: apps/server
+        run: |
+          nohup node dist/main.js > "$RUNNER_TEMP/server.log" 2>&1 &
+          echo "SERVER_LOG=$RUNNER_TEMP/server.log" >> "$GITHUB_ENV"
+
+      - name: 等待服务就绪
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/health > /dev/null; then
+              echo "服务已就绪"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "服务启动超时" >&2
+          tail -n 100 "$SERVER_LOG" >&2
+          exit 1
+
+      - name: 接口冒烟测试
+        run: bash scripts/ci-smoke.sh
+
+      - name: 失败时输出服务日志
+        if: failure()
+        run: |
+          echo '--- server.log ---'
+          tail -n 200 "$SERVER_LOG" || true
+
+      - name: 失败时输出 MySQL 状态
+        if: failure()
+        run: |
+          mysqladmin ping -h 127.0.0.1 -uroot -proot123456 || true
+          mysql -h 127.0.0.1 -uroot -proot123456 -e 'SHOW TABLES FROM admin_scaffold;' || true

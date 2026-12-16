@@ -1,0 +1,11 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+onlyBuiltDependencies:
+  - esbuild
+
+# 依赖版本尽量收敛，避免多包重复安装
+catalog:
+  typescript: ~5.9.3
+  dayjs: ^1.11.23

@@ -1,0 +1,77 @@
+import { BusinessCode } from '@admin/shared';
+import { AppModule } from './app.module';
+import { BusinessException } from './common/exceptions/business.exception';
+import { Logger, ValidationPipe, ValidationError } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+/** 递归收集校验错误信息，优先返回中文提示 */
+function flattenValidationErrors(errors: ValidationError[], prefix = ''): string[] {
+  return errors.flatMap((error) => {
+    const path = prefix ? `${prefix}.${error.property}` : error.property;
+    const current = error.constraints ? Object.values(error.constraints) : [];
+    const children = error.children?.length ? flattenValidationErrors(error.children, path) : [];
+    return [...current, ...children];
+  });
+}
+
+async function bootstrap(): Promise<void> {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const configService = app.get(ConfigService);
+
+  const port = configService.get<number>('app.port') ?? 3000;
+  const prefix = configService.get<string>('app.apiPrefix') ?? 'api';
+  const uploadDir = resolve(process.cwd(), configService.get<string>('storage.uploadDir') ?? 'uploads');
+  mkdirSync(uploadDir, { recursive: true });
+
+  app.setGlobalPrefix(prefix);
+  app.enableCors({
+    origin: true,
+    credentials: true
+  });
+  // 本地上传文件的静态访问：/uploads/2026/01/xxx.png
+  app.useStaticAssets(uploadDir, { prefix: '/uploads/' });
+  app.enableShutdownHooks();
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      transform: true,
+      transformOptions: { enableImplicitConversion: true },
+      exceptionFactory: (errors: ValidationError[]) => {
+        const messages = flattenValidationErrors(errors);
+        return new BusinessException(
+          BusinessCode.VALIDATION_FAILED,
+          messages.length > 0 ? messages.join('；') : '请求参数校验失败'
+        );
+      }
+    })
+  );
+
+  if (configService.get<boolean>('app.swaggerEnabled')) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('通用中后台脚手架 API')
+      .setDescription('认证、RBAC、字典、参数、日志、文件、定时任务等通用能力')
+      .setVersion('0.1.0')
+      .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }, 'bearer')
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup(`${prefix}/docs`, app, document, {
+      swaggerOptions: { persistAuthorization: true }
+    });
+  }
+
+  await app.listen(port);
+
+  const logger = new Logger('Bootstrap');
+  logger.log(`服务已启动：http://127.0.0.1:${port}/${prefix}`);
+  if (configService.get<boolean>('app.swaggerEnabled')) {
+    logger.log(`接口文档：http://127.0.0.1:${port}/${prefix}/docs`);
+  }
+}
+
+void bootstrap();

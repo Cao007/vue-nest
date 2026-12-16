@@ -1,0 +1,45 @@
+<template>
+  <div class="pagination-wrap">
+    <el-pagination
+      v-model:current-page="pageModel"
+      v-model:page-size="pageSizeModel"
+      :total="total"
+      :page-sizes="[10, 20, 50, 100]"
+      layout="total, sizes, prev, pager, next, jumper"
+      background
+      @current-change="emit('change')"
+      @size-change="handleSizeChange"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue';
+
+const props = defineProps<{
+  total: number;
+  page: number;
+  pageSize: number;
+}>();
+
+const emit = defineEmits<{
+  'update:page': [value: number];
+  'update:pageSize': [value: number];
+  change: [];
+}>();
+
+const pageModel = computed({
+  get: () => props.page,
+  set: (value: number) => emit('update:page', value)
+});
+
+const pageSizeModel = computed({
+  get: () => props.pageSize,
+  set: (value: number) => emit('update:pageSize', value)
+});
+
+function handleSizeChange(): void {
+  emit('update:page', 1);
+  emit('change');
+}
+</script>

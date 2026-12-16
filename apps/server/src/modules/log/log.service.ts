@@ -1,0 +1,130 @@
+import { toPageResult } from '@/common/dto/page.dto';
+import { LoginLogQueryDto, OperationLogQueryDto } from './dto/log-query.dto';
+import { SysLoginLog } from './entities/login-log.entity';
+import { SysOperationLog } from './entities/operation-log.entity';
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { MoreThanOrEqual, Repository } from 'typeorm';
+
+export interface LoginLogPayload {
+  username: string;
+  ip: string;
+  userAgent: string;
+  status: number;
+  message: string;
+}
+
+export interface OperationLogPayload {
+  userId: number;
+  username: string;
+  module: string;
+  action: string;
+  method: string;
+  path: string;
+  ip: string;
+  userAgent: string;
+  params: string;
+  status: number;
+  errorMsg: string;
+  duration: number;
+}
+
+/**
+ * 日志服务：
+ * 写入路径全部为「fire and forget」，日志失败不能影响主流程。
+ */
+@Injectable()
+export class LogService {
+  private readonly logger = new Logger(LogService.name);
+
+  constructor(
+    @InjectRepository(SysOperationLog) private readonly operationRepository: Repository<SysOperationLog>,
+    @InjectRepository(SysLoginLog) private readonly loginRepository: Repository<SysLoginLog>
+  ) {}
+
+  async recordLogin(payload: LoginLogPayload): Promise<void> {
+    try {
+      await this.loginRepository.insert(payload);
+    } catch (error) {
+      this.logger.warn(`登录日志写入失败：${(error as Error).message}`);
+    }
+  }
+
+  recordOperation(payload: OperationLogPayload): void {
+    this.operationRepository.insert(payload).catch((error: Error) => {
+      this.logger.warn(`操作日志写入失败：${error.message}`);
+    });
+  }
+
+  async listOperations(query: OperationLogQueryDto) {
+    const builder = this.operationRepository
+      .createQueryBuilder('log')
+      .orderBy('log.id', 'DESC')
+      .skip(query.skip)
+      .take(query.take);
+
+    if (query.username) builder.andWhere('log.username LIKE :username', { username: `%${query.username}%` });
+    if (query.path) builder.andWhere('log.path LIKE :path', { path: `%${query.path}%` });
+    if (query.status !== undefined && query.status !== null && `${query.status}` !== '') {
+      builder.andWhere('log.status = :status', { status: Number(query.status) });
+    }
+    if (query.startTime) builder.andWhere('log.created_at >= :startTime', { startTime: query.startTime });
+    if (query.endTime) builder.andWhere('log.created_at <= :endTime', { endTime: query.endTime });
+
+    const [list, total] = await builder.getManyAndCount();
+    return toPageResult(list, total, query);
+  }
+
+  async listLogins(query: LoginLogQueryDto) {
+    const builder = this.loginRepository
+      .createQueryBuilder('log')
+      .orderBy('log.id', 'DESC')
+      .skip(query.skip)
+      .take(query.take);
+
+    if (query.username) builder.andWhere('log.username LIKE :username', { username: `%${query.username}%` });
+    if (query.status !== undefined && query.status !== null && `${query.status}` !== '') {
+      builder.andWhere('log.status = :status', { status: Number(query.status) });
+    }
+    if (query.startTime) builder.andWhere('log.created_at >= :startTime', { startTime: query.startTime });
+    if (query.endTime) builder.andWhere('log.created_at <= :endTime', { endTime: query.endTime });
+
+    const [list, total] = await builder.getManyAndCount();
+    return toPageResult(list, total, query);
+  }
+
+  async clearOperations(): Promise<{ deleted: number }> {
+    const result = await this.operationRepository.createQueryBuilder().delete().execute();
+    return { deleted: result.affected ?? 0 };
+  }
+
+  async clearLogins(): Promise<{ deleted: number }> {
+    const result = await this.loginRepository.createQueryBuilder().delete().execute();
+    return { deleted: result.affected ?? 0 };
+  }
+
+  /** 供定时任务清理历史日志 */
+  async deleteOperationsBefore(date: Date): Promise<number> {
+    const result = await this.operationRepository
+      .createQueryBuilder()
+      .delete()
+      .where('created_at < :date', { date })
+      .execute();
+    return result.affected ?? 0;
+  }
+
+  async deleteLoginsBefore(date: Date): Promise<number> {
+    const result = await this.loginRepository
+      .createQueryBuilder()
+      .delete()
+      .where('created_at < :date', { date })
+      .execute();
+    return result.affected ?? 0;
+  }
+
+  async countTodayLogins(): Promise<number> {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return this.loginRepository.count({ where: { status: 1, createdAt: MoreThanOrEqual(today) } });
+  }
+}
