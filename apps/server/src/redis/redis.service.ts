@@ -29,6 +29,7 @@ export class RedisService implements OnModuleDestroy {
     return this.client.get(key);
   }
 
+  /** ttlSeconds 缺省或 <= 0 时不设置过期时间（永久有效） */
   async set(key: string, value: string, ttlSeconds?: number): Promise<void> {
     if (ttlSeconds && ttlSeconds > 0) {
       await this.client.set(key, value, 'EX', ttlSeconds);
@@ -57,12 +58,14 @@ export class RedisService implements OnModuleDestroy {
     return this.client.incr(key);
   }
 
+  /** key 不存在或值非数字时返回 fallback（用于缓存版本号，初始视为 0） */
   async getNumber(key: string, fallback = 0): Promise<number> {
     const value = await this.client.get(key);
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
+  /** JSON 解析失败视为缓存未命中，由调用方回源重建 */
   async getJson<T>(key: string): Promise<T | null> {
     const raw = await this.client.get(key);
     if (!raw) return null;
@@ -77,7 +80,7 @@ export class RedisService implements OnModuleDestroy {
     await this.set(key, JSON.stringify(value), ttlSeconds);
   }
 
-  /** 按前缀扫描 key（SCAN 实现，不阻塞 Redis） */
+  /** 按前缀扫描 key（SCAN 实现，不阻塞 Redis）；达到 limit 后提前结束，不保证返回全部匹配 */
   async scanKeys(pattern: string, limit = 1000): Promise<string[]> {
     const keys: string[] = [];
     let cursor = '0';

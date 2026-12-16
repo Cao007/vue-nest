@@ -60,6 +60,7 @@ export class RoleService {
     const role = await this.roleRepository.findOne({ where: { id } });
     if (!role) throw BusinessException.notFound('角色不存在');
 
+    // super_admin 编码是超管判定依据（PermissionService 按 code 识别），禁止改名
     if (role.code === SUPER_ADMIN_ROLE && dto.code && dto.code !== role.code) {
       throw BusinessException.business('内置超级管理员角色编码不可修改');
     }
@@ -81,6 +82,7 @@ export class RoleService {
       throw BusinessException.business('内置超级管理员角色不可删除');
     }
 
+    // 删除前校验是否仍有关联用户（sys_user_role.role_id 外键为 NO ACTION，直接删会报数据库错误）
     const userCount = await this.countUsers(id);
     if (userCount > 0) {
       throw BusinessException.business(`该角色下还有 ${userCount} 个用户，请先解除关联`);
@@ -97,6 +99,10 @@ export class RoleService {
     return (role.menus ?? []).map((menu) => menu.id);
   }
 
+  /**
+   * 覆盖式保存角色的菜单/按钮授权（全量替换关联表），完成后刷新权限缓存版本。
+   * 注意：不存在的 menuId 会被静默忽略。
+   */
   async assignMenus(id: number, dto: AssignMenusDto) {
     const role = await this.roleRepository.findOne({ where: { id }, relations: { menus: true } });
     if (!role) throw BusinessException.notFound('角色不存在');
@@ -108,6 +114,7 @@ export class RoleService {
     return { success: true };
   }
 
+  /** 直接查关联表统计用户数，避免加载用户实体 */
   private async countUsers(roleId: number): Promise<number> {
     const rows = await this.dataSource.query<Array<{ count: string }>>(
       'SELECT COUNT(*) AS count FROM sys_user_role WHERE role_id = ?',

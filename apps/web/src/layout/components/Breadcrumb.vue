@@ -15,6 +15,10 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
+/**
+ * 面包屑：用当前路由 path 在权限菜单树中反查完整祖先链（findMenuTrail），
+ * 标题经 translateMenuTitle 按内置菜单映射翻译，首页项固定展示并从链路中剔除避免重复。
+ */
 const permissionStore = usePermissionStore();
 const route = useRoute();
 const { t } = useI18n();

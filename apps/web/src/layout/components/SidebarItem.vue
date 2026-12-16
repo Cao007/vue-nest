@@ -14,6 +14,10 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * 侧边栏菜单项递归组件：dir 类型渲染 el-sub-menu（无 path 时用 dir-{id} 作为 index 避免冲突），
+ * 其余渲染 el-menu-item；子级同样过滤按钮与隐藏项。
+ */
 import type { MenuItem } from '@/api/types';
 import { translateMenuTitle } from '@/utils/i18n';
 import { computed } from 'vue';

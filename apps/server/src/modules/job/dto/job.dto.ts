@@ -1,3 +1,4 @@
+/** 定时任务 DTO：Cron 为 6 段表达式（秒 分 时 日 月 周），params 以 JSON 字符串存储，status 为 1 启用 / 0 停用。 */
 import { PageQueryDto } from '@/common/dto/page.dto';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';

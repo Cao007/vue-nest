@@ -1,3 +1,7 @@
+/**
+ * 前端使用的接口实体类型，字段与 apps/server 各模块的响应结构保持一致。
+ * 分页查询/结果等跨端通用类型直接复用 @admin/shared，避免两端定义漂移。
+ */
 import type { PageQuery, PageResult } from '@admin/shared';
 
 export type { PageQuery, PageResult };

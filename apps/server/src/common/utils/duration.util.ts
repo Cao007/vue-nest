@@ -1,6 +1,7 @@
 /**
  * 把 "7d" / "2h" / "30m" / "45s" / "3600" 这类 JWT 过期时间转换成秒，
  * 用于 Redis 中会话与 token 的 TTL 对齐。
+ * 无法解析时返回 fallback（默认 7 天），避免 TTL 出现非法值。
  */
 export function parseDurationToSeconds(value: string, fallback = 604800): number {
   const trimmed = value.trim();

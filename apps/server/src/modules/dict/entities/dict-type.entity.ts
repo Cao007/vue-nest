@@ -1,3 +1,4 @@
+/** 实体：字典类型表 sys_dict_type，code 唯一且为前端取值标识。 */
 import { BaseEntity } from '@/common/entities/base.entity';
 import { Column, Entity } from 'typeorm';
 

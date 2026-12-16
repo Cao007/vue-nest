@@ -4,6 +4,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CreateMenuDto, UpdateMenuDto } from './dto/menu.dto';
 import { MenuService } from './menu.service';
 
+/** 菜单管理接口：维护目录/页面/按钮资源；/tree 同时供角色授权页使用 */
 @ApiTags('系统-菜单管理')
 @ApiBearerAuth()
 @Controller('system/menus')

@@ -7,6 +7,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { CaptchaService } from './captcha.service';
 
+/** 认证模块：注册认证与验证码服务，依赖用户、登录日志实体及日志模块 */
 @Module({
   imports: [TypeOrmModule.forFeature([SysUser, SysLoginLog]), LogModule],
   controllers: [AuthController],

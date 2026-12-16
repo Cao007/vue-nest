@@ -8,6 +8,7 @@ import { constantRoutes } from './routes';
 const router = createRouter({
   history: createWebHistory(),
   routes: constantRoutes,
+  // 切换路由始终回到页面顶部（实际滚动容器由主内容区样式控制）
   scrollBehavior: () => ({ top: 0 })
 });
 

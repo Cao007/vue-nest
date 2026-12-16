@@ -5,6 +5,10 @@ import { createI18n } from 'vue-i18n';
 import enUS from './en-US';
 import zhCN from './zh-CN';
 
+/**
+ * i18n 初始化：vue-i18n 语言包切换 + dayjs 语言联动 + html lang 同步。
+ * 模块加载时立即把初始语言应用到 vue-i18n/dayjs/dom，因此必须在任何翻译调用前被引入（utils/i18n.ts 已引入）。
+ */
 export type AppLocale = 'zh-CN' | 'en-US';
 
 export const SUPPORTED_LOCALES: AppLocale[] = ['zh-CN', 'en-US'];
@@ -22,6 +26,7 @@ export function resolveInitialLocale(): AppLocale {
   return navigator.language?.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US';
 }
 
+// legacy: false 使用 Composition API 模式，globalInjection 让模板可直接使用 $t
 const i18n = createI18n({
   legacy: false,
   globalInjection: true,

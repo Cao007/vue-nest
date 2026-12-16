@@ -3,7 +3,10 @@ import type { DictDataEntry } from '@/api/types';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
-/** 字典缓存：同一编码在一次会话内只请求一次 */
+/**
+ * 字典缓存：同一编码在一次会话内只请求一次。
+ * loading 保存进行中的请求 Promise，使并发调用 load(code) 复用同一请求，避免组件批量挂载时重复请求。
+ */
 export const useDictStore = defineStore('dict', () => {
   const cache = ref<Record<string, DictDataEntry[]>>({});
   const loading = ref<Record<string, Promise<DictDataEntry[]> | undefined>>({});
@@ -23,6 +26,7 @@ export const useDictStore = defineStore('dict', () => {
     return loading.value[code] as Promise<DictDataEntry[]>;
   }
 
+  // 字典值统一按字符串比较，兼容调用方传入 number 的情况
   function find(code: string, value: string | number): DictDataEntry | undefined {
     return cache.value[code]?.find((item) => item.value === String(value));
   }
@@ -35,6 +39,7 @@ export const useDictStore = defineStore('dict', () => {
     return find(code, value)?.tagType ?? 'info';
   }
 
+  /** 清空缓存（字典数据被修改后调用以重新拉取） */
   function clear(): void {
     cache.value = {};
   }

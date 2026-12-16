@@ -4,6 +4,13 @@ import { translate } from '@/utils/i18n';
 import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
 import { ElMessage } from 'element-plus';
 
+/**
+ * Axios 实例与拦截器：
+ * - 自动附加 Access Token，并把统一响应 { code, message, data } 解包为业务 data；
+ * - 401 时静默刷新 token 并重放原请求，并发请求共享同一次刷新；
+ * - 其余业务/网络错误统一弹 ElMessage 并 reject。
+ * 业务代码统一通过 request<T>() 调用，拿到的是已解包的 data。
+ */
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 const service = axios.create({
@@ -19,6 +26,7 @@ interface RetryConfig extends InternalAxiosRequestConfig {
 let refreshing = false;
 let waiters: Array<(token: string | null) => void> = [];
 
+/** 登录态失效处理：清空 token 并整页跳转登录页（整页刷新可同时清掉内存中的路由与 store） */
 function redirectToLogin(): void {
   clearTokens();
   if (!window.location.pathname.endsWith('/login')) {
@@ -75,12 +83,14 @@ service.interceptors.response.use(
     const status = response?.status;
     const config = error.config as RetryConfig | undefined;
     const url = config?.url ?? '';
+    // 登录/刷新接口自身返回 401 说明凭证无效，不能再触发刷新，否则会死循环
     const isAuthRequest = url.includes('/auth/login') || url.includes('/auth/refresh');
 
     // 401：尝试静默刷新 token，成功后重放原请求
     if (status === 401 && config && !config._retry && !isAuthRequest) {
       config._retry = true;
 
+      // 已有刷新在进行：排队等待结果，拿到新 token 后重放请求；刷新失败则各自跳登录
       if (refreshing) {
         const token = await new Promise<string | null>((resolve) => waiters.push(resolve));
         if (!token) {
@@ -91,6 +101,7 @@ service.interceptors.response.use(
         return service.request(config);
       }
 
+      // 第一个遇到 401 的请求负责刷新，完成后统一唤醒队列中的等待者
       refreshing = true;
       const token = await refreshAccessToken();
       refreshing = false;

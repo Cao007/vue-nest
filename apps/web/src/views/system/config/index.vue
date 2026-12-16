@@ -104,6 +104,7 @@
 </template>
 
 <script setup lang="ts">
+// 系统配置：键值参数增删改查；configKey 创建后不可修改，内置配置（builtin=1）禁止删除。
 import Pagination from '@/components/Pagination.vue';
 import DataTable from '@/components/DataTable.vue';
 import TableColumnSetting from '@/components/TableColumnSetting.vue';
@@ -120,6 +121,7 @@ defineOptions({ name: 'SystemConfigPage' });
 
 const { t } = useI18n();
 
+// 'system-config' 为列显示/顺序的本地持久化 key，列标题通过 labelKey 交给 DataTable 做多语言解析
 const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('system-config', [
   { key: 'name', labelKey: 'system.config.columns.name', prop: 'name', minWidth: 140 },
   {
@@ -174,6 +176,7 @@ const dialogTitle = computed(() =>
   editingId.value ? t('system.config.editTitle', { name: form.name }) : t('system.config.createTitle')
 );
 
+// 校验规则依赖 t()，使用 computed 保证切换语言后提示文案同步更新
 const formRules = computed<FormRules>(() => ({
   name: [{ required: true, message: t('system.config.nameRequired'), trigger: 'blur' }],
   configKey: [{ required: true, message: t('system.config.configKeyRequired'), trigger: 'blur' }],
@@ -195,6 +198,7 @@ async function loadData(): Promise<void> {
   }
 }
 
+// 修改筛选条件后必须回到第一页，避免停留在旧结果集里不存在的页码
 function handleSearch(): void {
   query.page = 1;
   loadData();
@@ -210,6 +214,7 @@ function resetForm(): void {
   Object.assign(form, { name: '', configKey: '', configValue: '', remark: '' });
 }
 
+// editingId 同时决定弹窗标题与提交分支：为空表示新增，否则为编辑
 function openCreate(): void {
   editingId.value = null;
   resetForm();
@@ -254,6 +259,7 @@ async function handleSubmit(): Promise<void> {
   }
 }
 
+/** 删除配置前二次确认；内置配置的删除按钮已在模板中禁用 */
 async function handleDelete(row: SystemConfigItem): Promise<void> {
   try {
     await ElMessageBox.confirm(t('system.config.deleteConfirm', { name: row.name }), t('common.tip'), {

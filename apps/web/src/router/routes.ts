@@ -1,7 +1,10 @@
 import type { RouteRecordRaw } from 'vue-router';
 import Layout from '@/layout/index.vue';
 
-/** 静态路由：无需权限即可访问；meta.title 为 i18n key */
+/**
+ * 静态路由：无需权限即可访问；meta.title 为 i18n key。
+ * 名为 Layout 的根路由是动态路由的挂载点（permission.ts 中 addRoute('Layout', route)），因此 name 不可随意改。
+ */
 export const constantRoutes: RouteRecordRaw[] = [
   {
     path: '/login',

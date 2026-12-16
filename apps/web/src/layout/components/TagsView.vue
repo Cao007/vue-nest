@@ -45,12 +45,18 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * 多页签导航：展示/切换/关闭已访问页面，支持右键快捷关闭与拖拽排序。
+ * 标签列表及 sessionStorage 持久化由 useTagsViewStore 维护；
+ * 拖拽使用 Pointer Events 而非原生 HTML5 拖拽，以便实时换位并用 FLIP 动画平滑过渡。
+ */
 import { useTagsViewStore, type TagView } from '@/store/tags-view';
 import { translateMenuTitle } from '@/utils/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
+// 首页标签固定存在且不可关闭
 const HOME_PATH = '/dashboard';
 
 const tagsViewStore = useTagsViewStore();
@@ -65,6 +71,7 @@ function isClosable(tag: TagView): boolean {
 }
 
 function handleTagClick(path: string): void {
+  // 刚结束拖拽时忽略浏览器补发的 click，避免误跳转
   if (suppressClick) return;
   router.push(path);
 }
@@ -80,7 +87,9 @@ function closeTag(path: string): void {
   router.push(next ? next.path : '/');
 }
 
-/* ---------- 拖拽排序（指针事件 + 实时换位） ---------- */
+/* ---------- 拖拽排序（指针事件 + 实时换位） ----------
+ * pointerdown 记录起点（移动超过 5px 才算开始拖拽，避免与点击冲突），
+ * pointermove 根据各标签中心点与指针的左右关系计算目标下标并实时调用 store 换位与持久化。 */
 const wrapRef = ref<HTMLElement>();
 const draggingPath = ref('');
 let suppressClick = false;
@@ -174,6 +183,7 @@ function handlePointerUp(): void {
 const contextMenu = reactive({ visible: false, x: 0, y: 0 });
 const contextMenuTag = ref<TagView | null>(null);
 
+// 右键菜单通过 Teleport 挂到 body，按鼠标位置 fixed 定位；x 做右边界钳制避免溢出屏幕
 function openContextMenu(event: MouseEvent, tag: TagView): void {
   contextMenuTag.value = tag;
   contextMenu.x = Math.min(event.clientX, window.innerWidth - 140);

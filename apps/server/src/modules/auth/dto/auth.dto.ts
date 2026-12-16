@@ -1,3 +1,4 @@
+/** 认证接口入参 DTO：登录（验证码字段在开启验证码时必填）、刷新令牌、改密、更新头像 */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 

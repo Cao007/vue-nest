@@ -8,6 +8,7 @@ export type MenuType = 'dir' | 'menu' | 'button';
  * - dir：目录，仅用于分组，对应前端一级菜单
  * - menu：页面，必须有 path + component
  * - button：按钮级权限点，只提供 permission 编码
+ * 约定：status=1 启用（禁用后不参与权限与菜单计算），visible=1 显示在侧边栏。
  */
 @Entity('sys_menu')
 export class SysMenu extends BaseEntity {

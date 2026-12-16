@@ -3,6 +3,11 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
 
+/**
+ * 分页查询参数基类与分页返回体构造工具。
+ * 查询参数带字符串转换与上限校验，列表接口统一继承 PageQueryDto 并用 toPageResult 组装结果。
+ */
+
 /** 分页查询基类，所有列表接口继承使用 */
 export class PageQueryDto {
   @ApiPropertyOptional({ description: '页码，从 1 开始', default: 1 })

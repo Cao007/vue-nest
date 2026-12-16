@@ -1,3 +1,4 @@
+/** 数据字典 DTO：字典类型/字典项的校验规则，status 统一为 1 启用 / 0 禁用。 */
 import { PageQueryDto } from '@/common/dto/page.dto';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';

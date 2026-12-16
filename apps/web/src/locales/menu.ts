@@ -17,6 +17,7 @@ const MENU_TITLE_KEYS: Record<string, string> = {
   '/log/login': 'menu.logLogin'
 };
 
+/** 按菜单/路由 path 精确匹配内置菜单的 i18n key，未配置的 path 返回 undefined（调用方回退后端名称） */
 export function getMenuTitleKey(path?: string): string | undefined {
   if (!path) return undefined;
   return MENU_TITLE_KEYS[path];

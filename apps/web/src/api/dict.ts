@@ -1,3 +1,4 @@
+/** 字典类型与字典项接口；getDictData 按字典编码返回已启用的字典项，供 DictTag 等组件消费 */
 import type { DictDataEntry, DictItemEntry, DictTypeItem, PageParams, PageResult } from './types';
 import { request } from './request';
 

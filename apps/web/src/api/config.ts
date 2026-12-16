@@ -1,3 +1,4 @@
+/** 系统参数配置接口 */
 import type { PageParams, PageResult, SystemConfigItem } from './types';
 import { request } from './request';
 

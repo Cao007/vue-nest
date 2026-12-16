@@ -3,7 +3,10 @@ import { SysMenu } from '@/modules/menu/entities/menu.entity';
 import { SysUser } from '@/modules/user/entities/user.entity';
 import { Column, Entity, JoinTable, ManyToMany } from 'typeorm';
 
-/** 系统角色，角色编码用于程序判断，名称用于展示 */
+/**
+ * 系统角色，角色编码用于程序判断（如 super_admin 判定超管），名称用于展示。
+ * 菜单授权保存在多对多关联表 sys_role_menu。
+ */
 @Entity('sys_role')
 export class SysRole extends BaseEntity {
   @Column({ length: 32, comment: '角色名称' })
@@ -21,6 +24,7 @@ export class SysRole extends BaseEntity {
   @Column({ length: 255, default: '', comment: '备注' })
   remark: string;
 
+  /** 角色可访问的菜单与按钮权限点 */
   @ManyToMany(() => SysMenu)
   @JoinTable({
     name: 'sys_role_menu',

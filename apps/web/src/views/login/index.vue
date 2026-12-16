@@ -87,6 +87,7 @@
 </template>
 
 <script setup lang="ts">
+// 登录页：账号密码登录，验证码是否启用由后端配置决定；登录成功后优先回跳 redirect 目标页。
 import { getCaptcha } from '@/api/auth';
 import type { CaptchaResult } from '@/api/types';
 import type { AppLocale } from '@/locales';
@@ -125,6 +126,7 @@ const form = reactive({
   captchaCode: ''
 });
 
+// 校验规则依赖 t()，使用 computed 保证切换语言后提示文案同步更新
 const rules = computed<FormRules>(() => ({
   username: [{ required: true, message: t('login.usernameRequired'), trigger: 'blur' }],
   password: [{ required: true, message: t('login.passwordRequired'), trigger: 'blur' }],
@@ -135,6 +137,7 @@ function handleLocaleChange(locale: AppLocale): void {
   appStore.setLocale(locale);
 }
 
+/** 拉取验证码配置与图片：后端关闭验证码时 enabled 为 false；刷新后必须清空已输入的验证码 */
 async function loadCaptcha(): Promise<void> {
   try {
     const data = await getCaptcha();
@@ -159,6 +162,7 @@ async function handleSubmit(): Promise<void> {
       captchaCode: captcha.enabled ? form.captchaCode : undefined
     });
     ElMessage.success(t('login.loginSuccess'));
+    // 未登录被路由守卫拦截时会附带 redirect 查询参数，登录后回到原目标页
     const redirect = (route.query.redirect as string) || '/';
     await router.replace(redirect);
   } catch {
@@ -170,6 +174,7 @@ async function handleSubmit(): Promise<void> {
 }
 
 onMounted(() => {
+  // 进入页面先探测验证码开关并加载验证码图片
   loadCaptcha();
 });
 </script>

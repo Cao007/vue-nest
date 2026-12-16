@@ -1,3 +1,4 @@
+/** 首页仪表盘统计接口 */
 import type { LoginLogItem, OperationLogItem, OverviewStats, TrendPoint } from './types';
 import { request } from './request';
 

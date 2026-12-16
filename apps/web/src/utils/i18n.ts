@@ -8,12 +8,19 @@ type TranslateFn = (key: string, named?: Record<string, unknown>) => string;
 export const translate: TranslateFn = (key, named) =>
   (i18n.global.t as unknown as TranslateFn)(key, named ?? {});
 
-/** 菜单/路由标题翻译：优先按 path 查内置菜单 key，其次尝试把标题当作 i18n key，最后回退原文 */
+/**
+ * 菜单标题翻译：按 path 查内置菜单映射（locales/menu.ts），命中则按当前语言翻译，否则原样返回后端菜单名。
+ * 仅用于侧边栏/页签/面包屑等展示；自定义菜单不经过此映射。
+ */
 export function translateMenuTitle(path: string | undefined, fallback: string): string {
   const menuKey = getMenuTitleKey(path);
   return menuKey ? translate(menuKey) : fallback;
 }
 
+/**
+ * 路由标题翻译：内置菜单映射优先，其次把 rawTitle 当作 i18n key 尝试翻译（静态路由用 key 作 title），
+ * 最后回退原文或空串。
+ */
 export function resolveRouteTitle(path: string, rawTitle?: string): string {
   const menuKey = getMenuTitleKey(path);
   if (menuKey) return translate(menuKey);

@@ -1,3 +1,4 @@
+/** 系统参数 DTO：分页查询条件与参数增改校验（参数键格式由正则约束，与实体列唯一约束配合）。 */
 import { PageQueryDto } from '@/common/dto/page.dto';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';

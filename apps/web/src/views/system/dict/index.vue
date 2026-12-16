@@ -230,6 +230,7 @@
 </template>
 
 <script setup lang="ts">
+// 字典管理：左栏维护字典类型，点击类型行后在右栏联动加载并维护对应字典项；写操作后清空全局字典缓存。
 import Pagination from '@/components/Pagination.vue';
 import DataTable from '@/components/DataTable.vue';
 import TableColumnSetting from '@/components/TableColumnSetting.vue';
@@ -258,6 +259,7 @@ type TagType = 'primary' | 'success' | 'info' | 'warning' | 'danger';
 const { t } = useI18n();
 const dictStore = useDictStore();
 
+// 两张表各自维护列显示/顺序（key 为本地持久化标识），列标题通过 labelKey 交给 DataTable 做多语言解析
 const {
   columns: typeColumns,
   visibleColumns: visibleTypeColumns,
@@ -339,6 +341,7 @@ const typeDialogTitle = computed(() =>
     ? t('system.dict.typeEditTitle', { name: typeForm.name })
     : t('system.dict.typeCreateTitle')
 );
+// 校验规则依赖 t()，使用 computed 保证切换语言后提示文案同步更新
 const typeRules = computed<FormRules>(() => ({
   name: [{ required: true, message: t('system.dict.typeNameRequired'), trigger: 'blur' }],
   code: [{ required: true, message: t('system.dict.typeCodeRequired'), trigger: 'blur' }]
@@ -365,6 +368,7 @@ const itemRules = computed<FormRules>(() => ({
   value: [{ required: true, message: t('system.dict.valueRequired'), trigger: 'blur' }]
 }));
 
+/** 数据库中的 tagType 为自由字符串，只放行 Element Plus 支持的标签类型，其余兜底为 info */
 function tagTypeOf(value: string): TagType {
   const allowed: TagType[] = ['primary', 'success', 'info', 'warning', 'danger'];
   return allowed.includes(value as TagType) ? (value as TagType) : 'info';
@@ -397,6 +401,7 @@ async function loadItems(): Promise<void> {
   }
 }
 
+// 修改筛选条件后必须回到第一页，避免停留在旧结果集里不存在的页码
 function handleSearch(): void {
   query.page = 1;
   loadTypes();
@@ -409,6 +414,7 @@ function handleReset(): void {
   loadTypes();
 }
 
+// 点击左侧类型行时切换右侧字典项的数据源
 async function handleSelectType(row: DictTypeItem): Promise<void> {
   selectedType.value = row;
   await loadItems();
@@ -452,14 +458,17 @@ async function handleTypeSubmit(): Promise<void> {
       ElMessage.success(t('common.createSuccess'));
     }
     typeDialogVisible.value = false;
+    // 字典数据被业务页面按编码缓存，任何写操作后都要清空全局缓存，保证下次读取到最新值
     dictStore.clear();
     await loadTypes();
+    // 类型名称/编码可能已变化，若右侧正在查看该类型需同步刷新字典项
     if (selectedType.value) await loadItems();
   } finally {
     submitting.value = false;
   }
 }
 
+/** 删除字典类型前二次确认；若删除的是当前选中类型，同时清空右侧选中态与字典项 */
 async function handleTypeDelete(row: DictTypeItem): Promise<void> {
   try {
     await ElMessageBox.confirm(t('system.dict.typeDeleteConfirm', { name: row.name }), t('common.tip'), {
@@ -530,6 +539,7 @@ async function handleItemSubmit(): Promise<void> {
   }
 }
 
+/** 删除字典项前二次确认，成功后清空缓存并刷新右侧列表 */
 async function handleItemDelete(row: DictItemEntry): Promise<void> {
   try {
     await ElMessageBox.confirm(t('system.dict.itemDeleteConfirm', { name: row.label }), t('common.tip'), {

@@ -67,6 +67,7 @@
 </template>
 
 <script setup lang="ts">
+// 首页仪表盘：概览统计卡片、登录趋势图（ECharts）、最近登录记录与按权限过滤的快捷入口。
 import { getLoginTrend, getOverview, getRecentLogins } from '@/api/dashboard';
 import type { LoginLogItem, OverviewStats, TrendPoint } from '@/api/types';
 import { useAppStore } from '@/store/app';
@@ -83,6 +84,7 @@ const permissionStore = usePermissionStore();
 const { t, locale } = useI18n();
 
 const loading = ref(false);
+// 接口返回前使用完整默认值，避免模板读取 undefined
 const overview = ref<OverviewStats>({
   userCount: 0,
   roleCount: 0,
@@ -97,6 +99,7 @@ const trendDays = ref(7);
 const trend = ref<TrendPoint[]>([]);
 
 const chartRef = ref<HTMLElement>();
+// ECharts 实例与尺寸监听不放进响应式系统，统一在组件卸载时手动销毁
 let chart: echarts.ECharts | null = null;
 let chartObserver: ResizeObserver | null = null;
 
@@ -127,6 +130,7 @@ const statCards = computed(() => [
   }
 ]);
 
+// 快捷入口静态配置：permission 与菜单权限标识一致，无权限的入口会被过滤掉
 const allLinks = [
   { path: '/system/user', labelKey: 'menu.systemUser', icon: 'User', permission: 'system:user:list' },
   { path: '/system/role', labelKey: 'menu.systemRole', icon: 'UserFilled', permission: 'system:role:list' },
@@ -142,6 +146,10 @@ const quickLinks = computed(() =>
     .map((link) => ({ ...link, label: t(link.labelKey) }))
 );
 
+/**
+ * 渲染登录趋势折线图。
+ * ECharts 画在 canvas 上，无法直接使用 CSS 变量换肤，因此需要根据 appStore.dark 显式切换配色。
+ */
 function renderChart(): void {
   if (!chartRef.value) return;
   if (!chart) chart = echarts.init(chartRef.value);
@@ -192,8 +200,10 @@ function renderChart(): void {
   });
 }
 
+// 天数切换与首次进入共用：先取趋势数据，等 DOM 更新后再重绘图表
 async function loadTrend(): Promise<void> {
   trend.value = await getLoginTrend(trendDays.value);
+  // 等待数据更新并完成 DOM patch 后再绘制，保证图表拿到最新数据与容器宽度
   await nextTick();
   renderChart();
 }
@@ -210,6 +220,7 @@ watch([locale, () => appStore.dark], () => {
 onMounted(async () => {
   loading.value = true;
   try {
+    // 概览与最近登录互不依赖，并行请求减少首屏等待
     const [overviewData, logins] = await Promise.all([getOverview(), getRecentLogins()]);
     overview.value = overviewData;
     recentLogins.value = logins;
@@ -218,13 +229,14 @@ onMounted(async () => {
   }
   await loadTrend();
   window.addEventListener('resize', resizeChart);
-  // 侧边栏折叠 / 展开会改变容器宽度，使用 ResizeObserver 让图表自适应
+  // 侧边栏折叠 / 展开会改变容器宽度（不触发 window resize），用 ResizeObserver 让图表自适应
   if (chartRef.value) {
     chartObserver = new ResizeObserver(resizeChart);
     chartObserver.observe(chartRef.value);
   }
 });
 
+// 离开页面时释放全局监听、observer 与 echarts 实例，防止内存泄漏
 onBeforeUnmount(() => {
   window.removeEventListener('resize', resizeChart);
   chartObserver?.disconnect();

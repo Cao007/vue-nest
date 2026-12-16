@@ -16,6 +16,10 @@ import { setupRouterGuard } from './permission';
 import { setupDirectives } from './directives';
 import i18n from './locales';
 
+/**
+ * 应用入口：注册 Pinia、i18n、Router、Element Plus 与全局指令，并在挂载前安装路由守卫。
+ * 注意：store 的初始化（暗色主题/语言）在 App.vue 使用 useAppStore 时触发，因此需在 Pinia 安装之后。
+ */
 const app = createApp(App);
 
 // 全量注册 Element Plus 图标，菜单里可直接用图标名

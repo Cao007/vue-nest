@@ -1,6 +1,7 @@
 /**
  * 集中式配置：把环境变量解析成带默认值的结构化配置，
  * 业务代码统一通过 ConfigService 读取，避免散落的 process.env。
+ * 默认值仅面向本地开发，生产必须通过环境变量覆盖 JWT 密钥等敏感项。
  */
 const toInt = (value: string | undefined, fallback: number): number => {
   const parsed = Number.parseInt(value ?? '', 10);

@@ -20,6 +20,10 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * 后台整体布局：左侧边栏 + 顶部导航栏 + 多页签 + 主内容区。
+ * 侧边栏宽度随 appStore.collapsed 在展开/折叠两个 CSS 变量之间切换，由样式过渡动画衔接。
+ */
 import { useAppStore } from '@/store/app';
 import AppMain from './components/AppMain.vue';
 import Navbar from './components/Navbar.vue';

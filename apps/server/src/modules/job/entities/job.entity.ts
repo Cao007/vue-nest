@@ -1,3 +1,4 @@
+/** 实体：定时任务定义表 sys_job，cron 为 6 段表达式，执行由 BullMQ 队列驱动。 */
 import { BaseEntity } from '@/common/entities/base.entity';
 import { Column, Entity } from 'typeorm';
 

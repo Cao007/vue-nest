@@ -5,6 +5,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AssignRolesDto, CreateUserDto, QueryUserDto, ResetPasswordDto, UpdateUserDto } from './dto/user.dto';
 import { UserService } from './user.service';
 
+/** 用户管理接口：分页/详情/增删改、重置密码、分配角色，均通过 @Perms 声明权限码 */
 @ApiTags('系统-用户管理')
 @ApiBearerAuth()
 @Controller('system/users')

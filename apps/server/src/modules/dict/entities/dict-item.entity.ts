@@ -1,3 +1,4 @@
+/** 实体：字典项表 sys_dict_item，通过 typeId 关联字典类型（无外键，删除类型时由 DictService 级联清理）。 */
 import { BaseEntity } from '@/common/entities/base.entity';
 import { Column, Entity, Index } from 'typeorm';
 

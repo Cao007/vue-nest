@@ -4,6 +4,10 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AssignMenusDto, CreateRoleDto, QueryRoleDto, UpdateRoleDto } from './dto/role.dto';
 import { RoleService } from './role.service';
 
+/**
+ * 角色管理接口：角色 CRUD 与菜单授权。
+ * /all 供用户管理分配角色下拉使用，因此同时接受角色列表或用户列表任一权限。
+ */
 @ApiTags('系统-角色管理')
 @ApiBearerAuth()
 @Controller('system/roles')

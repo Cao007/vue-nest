@@ -57,11 +57,13 @@ export class JwtAuthGuard implements CanActivate {
       throw BusinessException.unauthorized('无效的访问令牌');
     }
 
+    // 与 Redis 中的当前会话比对：退出登录、改密、踢人下线后 sid 不再匹配，旧 token 立即失效
     const sessionId = await this.redisService.get(CacheKey.session(payload.sub));
     if (!sessionId || sessionId !== payload.sid) {
       throw BusinessException.unauthorized('登录状态已失效，请重新登录');
     }
 
+    // 供 PermissionGuard 与 @CurrentUser() 使用
     request.user = {
       userId: payload.sub,
       username: payload.username,

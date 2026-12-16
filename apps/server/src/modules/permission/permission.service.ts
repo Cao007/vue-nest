@@ -42,7 +42,12 @@ export class PermissionService {
     private readonly redisService: RedisService
   ) {}
 
+  /**
+   * 获取用户访问快照：优先读 Redis（key 携带全局版本号，版本变更后旧 key 自然失效），
+   * 未命中则从用户-角色-菜单关联实时计算并缓存 300 秒。
+   */
   async getUserAccess(userId: number): Promise<UserAccess> {
+    // 缓存 key 带版本号：bumpVersion 自增版本后，旧版本缓存不再被读取，相当于整组失效
     const version = await this.redisService.getNumber(CacheKey.permVersion);
     const cacheKey = CacheKey.userAccess(userId, version);
     const cached = await this.redisService.getJson<UserAccess>(cacheKey);
@@ -54,6 +59,7 @@ export class PermissionService {
     });
     if (!user) throw BusinessException.notFound('用户不存在');
 
+    // 仅启用状态的角色参与授权计算
     const roles = (user.roles ?? []).filter((role) => role.status === 1);
     const isSuperAdmin = roles.some((role) => role.code === SUPER_ADMIN_ROLE);
     const permissionSet = new Set<string>();
@@ -62,13 +68,16 @@ export class PermissionService {
     const collect = (menus: SysMenu[]): void => {
       menus.forEach((menu) => {
         if (menu.status !== 1) return;
+        // 角色关联的按钮节点也带有权限码，因此需要遍历全部类型
         if (menu.permission) permissionSet.add(menu.permission);
+        // 菜单树只保留目录与页面，按钮节点不能出现在路由中
         if (menu.type !== 'button') menuMap.set(menu.id, menu);
       });
     };
 
     roles.forEach((role) => collect(role.menus ?? []));
 
+    // 超管不依赖角色授权表，直接汇总全部启用菜单
     if (isSuperAdmin) {
       const allMenus = await this.userRepository.manager.find(SysMenu, { where: { status: 1 } });
       collect(allMenus);
@@ -85,11 +94,12 @@ export class PermissionService {
       menus: buildTree([...menuMap.values()])
     };
 
+    // 缓存 5 分钟；角色/菜单/用户变更时 bumpVersion 主动失效，无需等待过期
     await this.redisService.setJson(cacheKey, access, 300);
     return access;
   }
 
-  /** 角色/菜单/授权关系变化后调用，令所有权限缓存失效 */
+  /** 角色/菜单/授权关系变化后调用，令所有权限缓存失效（自增全局版本号即可，无需删 key） */
   async bumpVersion(): Promise<void> {
     const version = await this.redisService.incr(CacheKey.permVersion);
     this.logger.debug(`权限缓存版本更新为 v${version}`);

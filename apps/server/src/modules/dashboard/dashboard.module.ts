@@ -1,3 +1,4 @@
+/** 仪表盘模块：集中注入统计所需的用户、角色、菜单、任务与日志实体仓储。 */
 import { SysJob } from '@/modules/job/entities/job.entity';
 import { SysLoginLog } from '@/modules/log/entities/login-log.entity';
 import { SysOperationLog } from '@/modules/log/entities/operation-log.entity';

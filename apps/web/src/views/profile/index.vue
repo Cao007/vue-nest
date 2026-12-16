@@ -99,6 +99,7 @@
 </template>
 
 <script setup lang="ts">
+// 个人中心：展示当前账号资料与角色，支持头像上传、资料刷新以及修改密码（改密后强制重新登录）。
 import { changePassword, updateProfile } from '@/api/auth';
 import { uploadFile } from '@/api/file';
 import type { ProfileResult } from '@/api/types';
@@ -107,12 +108,11 @@ import { formatDateTime } from '@/utils/format';
 import { ElMessage, type FormInstance, type FormRules, type UploadRequestOptions } from 'element-plus';
 import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
 
 const userStore = useUserStore();
-const router = useRouter();
 const { t } = useI18n();
 
+// 用户信息统一取自全局 store，修改头像并刷新后可同步更新顶部导航栏
 const profile = computed<ProfileResult | null>(() => userStore.profile);
 const nickname = computed(
   () => profile.value?.user.nickname || profile.value?.user.username || t('profile.notLoggedIn')
@@ -126,6 +126,7 @@ const form = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' })
 /** 头像上限比通用上传更严格，避免大图拖慢首屏 */
 const AVATAR_MAX_SIZE = 2 * 1024 * 1024;
 
+/** 自定义 el-upload 上传逻辑：先传文件拿到 URL，再写回用户资料并刷新 store */
 async function handleAvatarUpload(options: UploadRequestOptions): Promise<void> {
   const file = options.file;
   if (file.size > AVATAR_MAX_SIZE) {
@@ -144,6 +145,7 @@ async function handleAvatarUpload(options: UploadRequestOptions): Promise<void> 
   }
 }
 
+// 校验规则依赖 t()，使用 computed 保证切换语言后提示文案同步更新
 const rules = computed<FormRules>(() => ({
   oldPassword: [{ required: true, message: t('profile.oldPasswordRequired'), trigger: 'blur' }],
   newPassword: [
@@ -162,6 +164,7 @@ const rules = computed<FormRules>(() => ({
   ]
 }));
 
+/** 提交修改密码：成功后服务端会注销当前会话，需清理本地登录态并回到登录页 */
 async function handleSubmit(): Promise<void> {
   if (!formRef.value) return;
   const valid = await formRef.value.validate().catch(() => false);
@@ -172,7 +175,8 @@ async function handleSubmit(): Promise<void> {
     await changePassword({ oldPassword: form.oldPassword, newPassword: form.newPassword });
     ElMessage.success(t('profile.passwordChanged'));
     userStore.resetLocal();
-    await router.replace('/login');
+    // 整页跳转以清除已注册的动态路由，避免同一 SPA 内重新登录时沿用旧权限路由
+    window.location.href = '/login';
   } finally {
     submitting.value = false;
   }

@@ -1,3 +1,4 @@
+/** 实体：操作日志表 sys_operation_log，记录脱敏后的请求参数、执行结果与耗时。 */
 import { BaseEntity } from '@/common/entities/base.entity';
 import { Column, Entity, Index } from 'typeorm';
 

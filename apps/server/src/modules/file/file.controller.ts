@@ -1,3 +1,4 @@
+/** 文件上传接口层：接收 multipart 单文件并交由 StorageService 做校验与存储。 */
 import { Log, Perms } from '@/common/decorators/auth.decorators';
 import { BusinessException } from '@/common/exceptions/business.exception';
 import { Controller, Post, UploadedFile, UseInterceptors } from '@nestjs/common';

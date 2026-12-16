@@ -26,6 +26,10 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import SidebarItem from './SidebarItem.vue';
 
+/**
+ * 侧边栏菜单：数据来自 permissionStore.menus（后端返回的权限菜单树）。
+ * el-menu 开启 router 模式，菜单项 index 即路由 path，点击直接跳转；默认语言取 VITE_APP_TITLE，缺省走 i18n。
+ */
 const appStore = useAppStore();
 const permissionStore = usePermissionStore();
 const route = useRoute();

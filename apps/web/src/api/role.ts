@@ -1,3 +1,4 @@
+/** 角色管理接口，含角色-菜单权限分配 */
 import type { PageParams, PageResult, RoleItem } from './types';
 import { request } from './request';
 

@@ -1,3 +1,7 @@
+/**
+ * 初始化表结构迁移（由 migration:generate 基于实体生成）。
+ * 生产环境 DB_SYNCHRONIZE=false，通过 migration:run 应用；不要手工修改已有迁移，结构变更请生成新迁移。
+ */
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class InitSchema1797411879699 implements MigrationInterface {

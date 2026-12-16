@@ -137,6 +137,7 @@
 </template>
 
 <script setup lang="ts">
+// 菜单管理：以树表格维护目录/菜单/按钮三级节点；菜单的 path、component、permission 决定前端动态路由与按钮权限。
 import DataTable from '@/components/DataTable.vue';
 import TableColumnSetting from '@/components/TableColumnSetting.vue';
 import { useTableColumns } from '@/composables/useTableColumns';
@@ -155,6 +156,7 @@ const { t } = useI18n();
 
 const typeTagMap: Record<MenuType, TagType> = { dir: 'warning', menu: 'primary', button: 'info' };
 
+// 'system-menu' 为列显示/顺序的本地持久化 key，列标题通过 labelKey 交给 DataTable 做多语言解析
 const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('system-menu', [
   { key: 'name', labelKey: 'system.menu.columns.name', prop: 'name', minWidth: 200 },
   { key: 'icon', labelKey: 'system.menu.columns.icon', width: 80, align: 'center' },
@@ -216,6 +218,7 @@ const dialogTitle = computed(() => {
   return t('system.menu.createTitle');
 });
 
+// 校验规则依赖 t()，使用 computed 保证切换语言后提示同步更新；按钮类型无路由路径，跳过 path 必填
 const formRules = computed<FormRules>(() => ({
   name: [{ required: true, message: t('system.menu.nameRequired'), trigger: 'blur' }],
   type: [{ required: true, message: t('system.menu.typeRequired'), trigger: 'change' }],
@@ -235,6 +238,7 @@ function filterParentNodes(nodes: MenuItem[]): MenuItem[] {
     }));
 }
 
+// 父级选择器专用树：已剔除所有层级的按钮节点
 const parentTree = computed<MenuItem[]>(() => filterParentNodes(menuTree.value));
 
 function typeLabel(type: MenuType): string {
@@ -246,6 +250,7 @@ function typeLabel(type: MenuType): string {
   return map[type] ?? type;
 }
 
+// 菜单树由后端按父子关系整体组装返回，前端不做分页与本地过滤
 async function loadData(): Promise<void> {
   loading.value = true;
   try {
@@ -272,6 +277,10 @@ function resetForm(): void {
   });
 }
 
+/**
+ * 打开新增弹窗：不传 parent 为新增顶层菜单；从行内“新增子级”进入时回填父级，
+ * 并按父级类型推断子节点默认类型（菜单下挂按钮权限，目录下默认可继续建菜单）。
+ */
 function openCreate(parent?: MenuItem): void {
   editingId.value = null;
   parentName.value = parent?.name ?? '';
@@ -285,6 +294,7 @@ function openCreate(parent?: MenuItem): void {
 
 function openEdit(row: MenuItem): void {
   editingId.value = row.id;
+  // 清空 parentName，避免弹窗标题误显示为“新增子级”
   parentName.value = '';
   Object.assign(form, {
     parentId: row.parentId ? row.parentId : undefined,
@@ -311,6 +321,7 @@ async function handleSubmit(): Promise<void> {
   submitting.value = true;
   try {
     const payload = {
+      // 顶层节点的 parentId 约定传 0
       parentId: form.parentId ?? 0,
       name: form.name,
       type: form.type,
@@ -338,6 +349,7 @@ async function handleSubmit(): Promise<void> {
   }
 }
 
+/** 删除菜单节点前二次确认；菜单变更会影响动态路由与按钮权限，成功后重新拉取整棵树 */
 async function handleDelete(row: MenuItem): Promise<void> {
   try {
     await ElMessageBox.confirm(t('system.menu.deleteConfirm', { name: row.name }), t('common.tip'), {

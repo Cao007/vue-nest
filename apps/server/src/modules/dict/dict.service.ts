@@ -1,3 +1,4 @@
+/** 数据字典服务：字典类型/字典项维护及按编码读取（带版本号缓存失效）。 */
 import { toPageResult } from '@/common/dto/page.dto';
 import { BusinessException } from '@/common/exceptions/business.exception';
 import { CacheKey } from '@/common/utils/cache-key';
@@ -69,6 +70,7 @@ export class DictService {
     const type = await this.typeRepository.findOne({ where: { id } });
     if (!type) throw BusinessException.notFound('字典类型不存在');
 
+    // 改编码时需校验新编码唯一
     if (dto.code && dto.code !== type.code) {
       const exists = await this.typeRepository.exists({ where: { code: dto.code } });
       if (exists) throw BusinessException.conflict(`字典编码 ${dto.code} 已存在`);
@@ -84,6 +86,7 @@ export class DictService {
     const type = await this.typeRepository.findOne({ where: { id } });
     if (!type) throw BusinessException.notFound('字典类型不存在');
 
+    // 表间无外键，先手工删除该类型下的字典项，避免留下孤儿数据
     await this.itemRepository.delete({ typeId: id });
     await this.typeRepository.remove(type);
     await this.bumpVersion();
@@ -103,6 +106,7 @@ export class DictService {
 
   /** 前端按编码取字典数据（带缓存） */
   async dataByCode(code: string): Promise<DictDataItem[]> {
+    // 缓存 key 带全局版本号：字典任意变更后版本递增，旧缓存自然失效
     const version = await this.redisService.getNumber(CacheKey.dictVersion);
     const cacheKey = CacheKey.dictData(code, version);
     const cached = await this.redisService.getJson<DictDataItem[]>(cacheKey);
@@ -127,6 +131,7 @@ export class DictService {
   }
 
   async createItem(dto: CreateDictItemDto) {
+    // 字典项通过 typeId 关联字典类型，创建前先校验父类型存在
     const type = await this.typeRepository.findOne({ where: { id: dto.typeId } });
     if (!type) throw BusinessException.badRequest('字典类型不存在');
 
@@ -154,6 +159,7 @@ export class DictService {
     return { success: true };
   }
 
+  /** 递增全局字典版本号，使所有字典数据缓存整体失效 */
   private async bumpVersion(): Promise<void> {
     await this.redisService.incr(CacheKey.dictVersion);
   }

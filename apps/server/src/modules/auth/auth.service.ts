@@ -43,6 +43,7 @@ export class AuthService {
     private readonly logService: LogService
   ) {}
 
+  /** 登录：验证码 -> 账号密码 -> 状态校验，成功后写入会话并记录登录日志（失败同样记录） */
   async login(dto: LoginDto, request: Request) {
     await this.captchaService.verify(dto.captchaId, dto.captchaCode);
 
@@ -50,6 +51,7 @@ export class AuthService {
     const userAgent = getUserAgent(request);
     const user = await this.userRepository.findOne({ where: { username: dto.username } });
 
+    // 账号不存在与密码错误返回同一提示，避免账号枚举
     if (!user || !(await verifyPassword(dto.password, user.password))) {
       await this.logService.recordLogin({
         username: dto.username,
@@ -76,8 +78,10 @@ export class AuthService {
       );
     }
 
+    // 每次登录生成新 sessionId 覆盖 Redis 中的旧会话，实现同账号单点登录（后登录踢掉先登录）
     const sessionId = randomUUID();
     const tokens = await this.issueTokens(user, sessionId);
+    // 会话 TTL 与 refreshToken 一致，refreshToken 失效则整体登录态失效
     await this.redisService.set(CacheKey.session(user.id), sessionId, this.refreshTtlSeconds());
 
     await this.userRepository.update(user.id, { lastLoginAt: new Date(), lastLoginIp: ip });
@@ -135,6 +139,7 @@ export class AuthService {
     return { success: true };
   }
 
+  /** 当前用户信息 + 角色编码 + 权限码 + 可见菜单树（前端动态路由依据 menus） */
   async getProfile(userId: number) {
     const access = await this.permissionService.getUserAccess(userId);
     const user = await this.userRepository.findOne({ where: { id: userId } });
@@ -183,6 +188,10 @@ export class AuthService {
     return { success: true };
   }
 
+  /**
+   * 签发 access + refresh 双 token：使用不同密钥并带 type 字段区分，
+   * 守卫只认 access、刷新接口只认 refresh，防止两种 token 互相冒用。
+   */
   private async issueTokens(user: SysUser, sessionId: string): Promise<TokenPair> {
     const accessSecret = this.configService.getOrThrow<string>('jwt.accessSecret');
     const refreshSecret = this.configService.getOrThrow<string>('jwt.refreshSecret');

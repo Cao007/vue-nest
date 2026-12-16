@@ -74,6 +74,7 @@
 </template>
 
 <script setup lang="ts">
+// 登录日志：按账号、状态与时间范围分页查询登录记录，支持清空全部日志。
 import Pagination from '@/components/Pagination.vue';
 import DataTable from '@/components/DataTable.vue';
 import TableColumnSetting from '@/components/TableColumnSetting.vue';
@@ -90,6 +91,7 @@ defineOptions({ name: 'LogLoginPage' });
 
 const { t } = useI18n();
 
+// 'log-login' 为列显示/顺序的本地持久化 key，列标题通过 labelKey 交给 DataTable 做多语言解析
 const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('log-login', [
   { key: 'username', labelKey: 'log.login.columns.username', prop: 'username', minWidth: 120 },
   { key: 'ip', labelKey: 'log.login.columns.ip', prop: 'ip', width: 140 },
@@ -123,6 +125,7 @@ const query = reactive({
   status: undefined as number | undefined
 });
 
+// 日期范围单独保存，请求时拆成 startTime/endTime 两个参数
 const dateRange = ref<[string, string] | null>(null);
 
 async function loadData(): Promise<void> {
@@ -143,6 +146,7 @@ async function loadData(): Promise<void> {
   }
 }
 
+// 修改筛选条件后必须回到第一页，避免停留在旧结果集里不存在的页码
 function handleSearch(): void {
   query.page = 1;
   loadData();
@@ -156,6 +160,7 @@ function handleReset(): void {
   loadData();
 }
 
+/** 清空全部登录日志不可恢复，先二次确认；成功后回到第一页重新加载 */
 async function handleClear(): Promise<void> {
   try {
     await ElMessageBox.confirm(t('log.login.clearConfirm'), t('common.tip'), {

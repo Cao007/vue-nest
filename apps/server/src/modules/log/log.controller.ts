@@ -1,3 +1,4 @@
+/** 系统日志接口层：操作日志/登录日志的分页查询与清空（清空操作同样会被 @Log 记录）。 */
 import { Log, Perms } from '@/common/decorators/auth.decorators';
 import { Controller, Delete, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';

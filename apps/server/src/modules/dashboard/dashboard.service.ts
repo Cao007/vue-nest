@@ -1,3 +1,4 @@
+/** 仪表盘统计服务：概览计数、登录趋势与最近动态查询，具体统计口径见各方法。 */
 import { SysJob } from '@/modules/job/entities/job.entity';
 import { SysLoginLog } from '@/modules/log/entities/login-log.entity';
 import { SysOperationLog } from '@/modules/log/entities/operation-log.entity';
@@ -23,6 +24,7 @@ export class DashboardService {
     private readonly redisService: RedisService
   ) {}
 
+  /** 概览统计：各表总数 + 今日成功登录数 + Redis 在线会话数（扫描 auth:session:*） */
   async overview() {
     const todayStart = dayjs().startOf('day').toDate();
     const [userCount, roleCount, menuCount, jobCount, todayLoginCount, operationCount] = await Promise.all([
@@ -50,6 +52,7 @@ export class DashboardService {
 
   /** 最近 N 天登录趋势（按成功登录统计，缺失日期补 0） */
   async loginTrend(days = 7) {
+    // 限制统计窗口为 1~30 天，避免异常入参导致查询范围过大
     const safeDays = Math.min(Math.max(days, 1), 30);
     const start = dayjs()
       .subtract(safeDays - 1, 'day')
@@ -57,6 +60,7 @@ export class DashboardService {
 
     const rows = await this.loginLogRepository
       .createQueryBuilder('log')
+      // 按 created_at 的日期分组，依赖 MySQL DATE_FORMAT 语法
       .select("DATE_FORMAT(log.created_at, '%Y-%m-%d')", 'date')
       .addSelect('COUNT(*)', 'count')
       .where('log.created_at >= :start', { start: start.toDate() })

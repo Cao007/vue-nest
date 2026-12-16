@@ -88,12 +88,20 @@ export class UserService {
     }
     Object.assign(user, rest);
     await this.userRepository.save(user);
+    // 禁用账号后立即清除会话，避免已签发的 accessToken 在有效期内继续访问
+    if (rest.status === 0) {
+      await this.redisService.del(CacheKey.session(id));
+    }
     await this.permissionService.bumpVersion();
 
     const updated = await this.userRepository.findOne({ where: { id }, relations: { roles: true } });
     return this.toVO(updated as SysUser);
   }
 
+  /**
+   * 删除用户：禁止删除自己、内置 admin 与超管账号；
+   * 成功后清理其 Redis 会话并刷新权限缓存版本。
+   */
   async remove(id: number, currentUserId: number) {
     if (id === currentUserId) throw BusinessException.business('不能删除当前登录账号');
 
@@ -105,6 +113,7 @@ export class UserService {
     }
 
     await this.userRepository.remove(user);
+    // 用户角色关联随删除 CASCADE 清理；主动清会话避免已签发 token 继续访问
     await this.redisService.del(CacheKey.session(id));
     await this.permissionService.bumpVersion();
     return { success: true };
@@ -130,6 +139,7 @@ export class UserService {
     return { success: true };
   }
 
+  /** 按 ID 解析角色实体；数量不一致说明有不存在或重复的 ID，直接拒绝 */
   private async resolveRoles(roleIds?: number[]): Promise<SysRole[]> {
     if (!roleIds || roleIds.length === 0) return [];
     const roles = await this.roleRepository.findBy({ id: In(roleIds) });

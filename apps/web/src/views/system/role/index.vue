@@ -116,6 +116,7 @@
       size="420px"
       destroy-on-close
     >
+      <!-- 内置菜单按 path 做多语言翻译，自定义菜单回退为数据库中的 name -->
       <el-tree
         ref="menuTreeRef"
         v-loading="menuLoading"
@@ -140,6 +141,7 @@
 </template>
 
 <script setup lang="ts">
+// 角色管理：角色增删改查与行内启停，并通过抽屉中的菜单树为角色分配菜单/按钮权限。
 import Pagination from '@/components/Pagination.vue';
 import DataTable from '@/components/DataTable.vue';
 import TableColumnSetting from '@/components/TableColumnSetting.vue';
@@ -158,6 +160,7 @@ defineOptions({ name: 'SystemRolePage' });
 
 const { t } = useI18n();
 
+// 列配置：表名 'system-role' 同时作为本地持久化 key；labelKey 交给 DataTable 做多语言解析
 const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('system-role', [
   { key: 'name', labelKey: 'system.role.columns.name', prop: 'name', minWidth: 140 },
   { key: 'code', labelKey: 'system.role.columns.code', prop: 'code', minWidth: 140 },
@@ -171,6 +174,7 @@ const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('sy
     showOverflowTooltip: true
   },
   { key: 'createdAt', labelKey: 'system.role.columns.createdAt', width: 170 },
+  // 操作列固定在右侧；280px 为英文文案（Edit / Assign Permissions / Delete）预留单行宽度
   { key: 'actions', labelKey: 'system.role.columns.actions', width: 280, fixed: 'right' }
 ]);
 
@@ -202,6 +206,7 @@ const dialogTitle = computed(() =>
   editingId.value ? t('system.role.editTitle', { name: form.name }) : t('system.role.createTitle')
 );
 
+// 表单校验规则依赖 t()，用 computed 保证语言切换后提示实时更新
 const formRules = computed<FormRules>(() => ({
   name: [
     { required: true, message: t('system.role.nameRequired'), trigger: 'blur' },
@@ -210,6 +215,7 @@ const formRules = computed<FormRules>(() => ({
   code: [
     { required: true, message: t('system.role.codeRequired'), trigger: 'blur' },
     {
+      // 角色编码创建后不可修改，限制为小写字母开头，仅包含小写字母、数字、下划线
       pattern: /^[a-z][a-z0-9_]{1,63}$/,
       message: t('system.role.codePattern'),
       trigger: 'blur'
@@ -302,6 +308,7 @@ async function handleSubmit(): Promise<void> {
   }
 }
 
+/** 行内开关变更后立即保存；接口失败时把本地状态翻转回去，避免界面与后端不一致 */
 async function handleStatusChange(row: RoleItem): Promise<void> {
   try {
     await updateRole(row.id, { name: row.name, code: row.code, status: row.status });
@@ -311,6 +318,7 @@ async function handleStatusChange(row: RoleItem): Promise<void> {
   }
 }
 
+/** 打开权限分配抽屉：菜单树全局只请求一次，再回显当前角色已有的菜单权限 */
 async function openAssignMenu(row: RoleItem): Promise<void> {
   currentRow.value = row;
   menuDrawerVisible.value = true;
@@ -329,6 +337,7 @@ async function openAssignMenu(row: RoleItem): Promise<void> {
 async function handleAssignMenu(): Promise<void> {
   if (!menuTreeRef.value || !currentRow.value) return;
 
+  // 仅勾选叶子节点时父级是半选状态，需要一并提交，否则后端构建菜单树会缺失父级链路
   const checked = menuTreeRef.value.getCheckedKeys();
   const halfChecked = menuTreeRef.value.getHalfCheckedKeys();
   const menuIds = checked.concat(halfChecked).map(Number);
@@ -343,6 +352,7 @@ async function handleAssignMenu(): Promise<void> {
   }
 }
 
+/** 删除角色前二次确认 */
 async function handleDelete(row: RoleItem): Promise<void> {
   try {
     await ElMessageBox.confirm(t('system.role.deleteConfirm', { name: row.name }), t('common.tip'), {

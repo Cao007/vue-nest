@@ -13,6 +13,7 @@ import {
   MaxLength
 } from 'class-validator';
 
+/** 角色管理入参 DTO：列表查询、新增/编辑、菜单授权 */
 export class QueryRoleDto extends PageQueryDto {
   @ApiPropertyOptional({ description: '角色名称/编码模糊搜索' })
   @IsOptional()

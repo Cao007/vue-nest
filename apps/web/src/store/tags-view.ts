@@ -10,6 +10,7 @@ export interface TagView {
 
 const STORAGE_KEY = 'admin:visited-views';
 
+// 读取时校验结构，存储内容被手动修改或版本变化时丢弃非法项
 function readStoredViews(): TagView[] {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
@@ -37,6 +38,7 @@ export const useTagsViewStore = defineStore('tagsView', () => {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(visitedViews.value));
   }
 
+  // 仅记录有 title 且未标记 hidden 的路由（404/403 等错误页不生成页签）；按 path 去重
   function addView(route: RouteLocationNormalizedLoaded): void {
     const title = route.meta?.title as string | undefined;
     if (!title || route.meta?.hidden) return;
@@ -50,7 +52,7 @@ export const useTagsViewStore = defineStore('tagsView', () => {
     persist();
   }
 
-  /** 拖拽排序：把 path 标签移动到移除后的第 index 个位置 */
+  /** 拖拽排序：把 path 标签移动到移除后的第 index 个位置（index 越界会被钳制到合法范围） */
   function moveViewTo(path: string, index: number): void {
     const from = visitedViews.value.findIndex((view) => view.path === path);
     if (from < 0) return;

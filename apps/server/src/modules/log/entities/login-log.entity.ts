@@ -1,3 +1,4 @@
+/** 实体：登录日志表 sys_login_log，username 建索引便于按账号筛选。 */
 import { BaseEntity } from '@/common/entities/base.entity';
 import { Column, Entity, Index } from 'typeorm';
 

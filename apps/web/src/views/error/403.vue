@@ -10,6 +10,7 @@
 </template>
 
 <script setup lang="ts">
+// 403 无权限页：已登录但缺少目标路由所需权限时由路由守卫跳转至此。
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 

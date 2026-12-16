@@ -7,6 +7,7 @@ import { AuthService } from './auth.service';
 import { CaptchaService } from './captcha.service';
 import { ChangePasswordDto, LoginDto, RefreshTokenDto, UpdateProfileDto } from './dto/auth.dto';
 
+/** 认证接口：验证码、登录、刷新令牌为公开接口，其余需携带 accessToken */
 @ApiTags('认证中心')
 @Controller('auth')
 export class AuthController {

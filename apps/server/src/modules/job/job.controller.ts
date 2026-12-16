@@ -1,3 +1,4 @@
+/** 定时任务接口层：任务 CRUD、启停与手动执行，写操作通过 @Log 记录审计日志。 */
 import { Log, Perms } from '@/common/decorators/auth.decorators';
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -56,6 +57,7 @@ export class JobController {
     return this.jobService.changeStatus(id, dto.status);
   }
 
+  /** 手动触发只负责入队并立即返回，实际执行由队列消费者异步完成 */
   @Post(':id/run')
   @Perms('system:job:run')
   @Log('定时任务', '手动执行任务')

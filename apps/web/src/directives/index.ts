@@ -5,6 +5,7 @@ import { usePermissionStore } from '@/store/permission';
  * v-perms 指令：没有权限时直接移除元素。
  * 用法：<el-button v-perms="'system:user:create'">新增</el-button>
  * 也支持数组（满足任意一个即可）：v-perms="['a:b:c', 'd:e:f']"
+ * 超管直接放行；绑定值为空视为不做校验。只在 mounted 时判定，权限数据在路由守卫中已加载完毕。
  */
 export function setupDirectives(app: App): void {
   app.directive('perms', {

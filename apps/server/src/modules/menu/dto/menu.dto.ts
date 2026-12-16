@@ -3,6 +3,7 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
+/** 菜单管理入参 DTO：新增/编辑菜单资源，字段必填规则由 MenuService.validateFields 按类型校验 */
 export type MenuTypeValue = 'dir' | 'menu' | 'button';
 
 export class CreateMenuDto {

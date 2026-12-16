@@ -9,6 +9,7 @@
 </template>
 
 <script setup lang="ts">
+// 404 未找到页：访问不存在的路径或未授权访问的兜底页面，仅提供返回首页入口。
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 

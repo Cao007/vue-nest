@@ -1,3 +1,4 @@
+/** 定时任务接口：CRUD、启停与手动触发 */
 import type { JobItem, PageParams, PageResult } from './types';
 import { request } from './request';
 

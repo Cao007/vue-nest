@@ -1,3 +1,4 @@
+/** 操作日志与登录日志接口（查询、清空） */
 import type { LoginLogItem, OperationLogItem, PageParams, PageResult } from './types';
 import { request } from './request';
 

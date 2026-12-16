@@ -14,6 +14,7 @@ import {
   MinLength
 } from 'class-validator';
 
+/** 用户管理入参 DTO：列表查询、新增/编辑（编辑不允许改密）、重置密码、分配角色 */
 export class QueryUserDto extends PageQueryDto {
   @ApiPropertyOptional({ description: '账号/昵称/手机号模糊搜索' })
   @IsOptional()

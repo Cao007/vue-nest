@@ -1,6 +1,10 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+/**
+ * 表格列管理：把“列定义”与“用户偏好（显隐、顺序）”分离。
+ * 持久化只存顺序与隐藏项两个 key 数组，读取时再与默认定义合并，这样代码里新增的列自动追加在末尾且默认可见。
+ */
 /** 表格列定义：既描述渲染方式，也承载显隐与顺序状态 */
 export interface TableColumn {
   /** 唯一键，同时作为表格插槽名 */
@@ -79,6 +83,7 @@ export function useTableColumns(tableId: string, defaults: TableColumn[]) {
 
   const visibleColumns = computed(() => columns.value.filter((col) => col.visible !== false));
 
+  // 只持久化顺序与隐藏项，不整份保存列定义，避免默认列配置变更后无法生效
   function persist(): void {
     const state: StoredColumnState = {
       order: rawColumns.value.map((col) => col.key),
@@ -103,6 +108,7 @@ export function useTableColumns(tableId: string, defaults: TableColumn[]) {
     persist();
   }
 
+  /** 清除本地偏好并恢复默认列定义与默认显隐 */
   function reset(): void {
     rawColumns.value = mergeStored(defaults, null);
     localStorage.removeItem(STORAGE_PREFIX + tableId);

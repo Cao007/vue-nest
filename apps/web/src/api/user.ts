@@ -1,3 +1,4 @@
+/** 用户管理接口，含重置密码与角色分配 */
 import type { PageParams, PageResult, UserItem } from './types';
 import { request } from './request';
 

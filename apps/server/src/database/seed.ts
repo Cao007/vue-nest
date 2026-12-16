@@ -1,3 +1,8 @@
+/**
+ * 数据库种子脚本（pnpm seed）：初始化菜单/权限资源、内置角色、内置账号、字典、系统参数与示例任务。
+ * 幂等设计：按编码/账号/configKey 存在性判断，重复执行不会覆盖已有数据；
+ * 菜单与定时任务仅在表为空时整体初始化。新增菜单/权限点需同步维护 MENU_SEEDS。
+ */
 import 'dotenv/config';
 import { hashPassword } from '@/common/utils/password.util';
 import { SysConfig } from '@/modules/config/entities/config.entity';
@@ -345,11 +350,13 @@ const MENU_SEEDS: MenuSeed[] = [
 
 async function seedMenus(): Promise<number> {
   const menuRepository = AppDataSource.getRepository(SysMenu);
+  // 仅当菜单表为空时初始化，避免覆盖运维已有菜单配置
   if ((await menuRepository.count()) > 0) {
     console.log('• 菜单数据已存在，跳过初始化');
     return 0;
   }
 
+  // 种子用 key 表达父子关系，落库后记录 key -> 自增 id 以解析 parentKey（父节点需排在子节点之前）
   const idMap = new Map<string, number>();
   for (const seed of MENU_SEEDS) {
     const parentId = seed.parentKey ? (idMap.get(seed.parentKey) ?? 0) : 0;
@@ -382,6 +389,7 @@ async function seedRoles(): Promise<{ superRole: SysRole; commonRole: SysRole }>
   const menuRepository = AppDataSource.getRepository(SysMenu);
   const allMenus = await menuRepository.find();
 
+  // super_admin 授权全部菜单；common 仅在首次（无任何授权）时给首页与个人中心
   let superRole = await roleRepository.findOne({
     where: { code: 'super_admin' },
     relations: { menus: true }
@@ -428,6 +436,7 @@ async function seedRoles(): Promise<{ superRole: SysRole; commonRole: SysRole }>
 
 async function seedUsers(superRole: SysRole, commonRole: SysRole): Promise<void> {
   const userRepository = AppDataSource.getRepository(SysUser);
+  // 初始密码可通过环境变量覆盖；已存在的账号不会被重置密码，避免覆盖线上修改
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? 'Admin@123456';
   const demoPassword = process.env.SEED_DEMO_PASSWORD ?? 'Demo@123456';
 
@@ -498,6 +507,7 @@ async function seedDictionaries(): Promise<void> {
     }
   ];
 
+  // 字典类型按 code 幂等；字典项仅在该类型下没有任何项时初始化，不覆盖已有项
   for (const dictionary of dictionaries) {
     let type = await typeRepository.findOne({ where: { code: dictionary.code } });
     if (!type) {
@@ -530,6 +540,7 @@ async function seedConfigs(): Promise<void> {
     { name: '备案信息', configKey: 'site.record_no', configValue: '京ICP备00000000号', remark: '页脚展示' }
   ];
 
+  // 内置参数按 configKey 幂等，已存在则保留运行期修改过的值
   for (const config of configs) {
     const exists = await repository.exists({ where: { configKey: config.configKey } });
     if (!exists) {
@@ -541,6 +552,7 @@ async function seedConfigs(): Promise<void> {
 
 async function seedJobs(): Promise<void> {
   const repository = AppDataSource.getRepository(SysJob);
+  // 与菜单一致：仅空表时初始化示例任务
   if ((await repository.count()) > 0) {
     console.log('• 定时任务已存在，跳过初始化');
     return;
@@ -580,11 +592,12 @@ async function seedJobs(): Promise<void> {
 async function main(): Promise<void> {
   console.log('开始初始化数据库…');
   await AppDataSource.initialize();
-  // 开发期自动补表；生产（DB_SYNCHRONIZE=false）依赖迁移，避免 seed 顺手改结构
-  if (process.env.DB_SYNCHRONIZE !== 'false') {
+  // 仅显式开启 DB_SYNCHRONIZE=true/1 时补表，与应用配置默认 false 保持一致；生产依赖迁移
+  if (process.env.DB_SYNCHRONIZE === 'true' || process.env.DB_SYNCHRONIZE === '1') {
     await AppDataSource.synchronize();
   }
 
+  // 顺序有依赖：先初始化菜单，再建角色并授权，最后创建关联角色的用户
   await seedMenus();
   const { superRole, commonRole } = await seedRoles();
   await seedUsers(superRole, commonRole);

@@ -20,6 +20,7 @@ export class MenuService {
     return this.menuRepository.find({ order: { sort: 'ASC', id: 'ASC' } });
   }
 
+  /** 构建菜单树（按 sort 升序，0 为根节点），供菜单管理与角色授权共用 */
   async tree(): Promise<SysMenu[]> {
     return buildTree(await this.list());
   }
@@ -38,10 +39,12 @@ export class MenuService {
     const menu = await this.menuRepository.findOne({ where: { id } });
     if (!menu) throw BusinessException.notFound('菜单不存在');
 
+    // 用合并后的完整数据校验必填项，避免修改类型后遗漏 path/component/permission
     const nextType = dto.type ?? menu.type;
     const merged = { ...menu, ...dto };
     this.validateFields(nextType, merged);
 
+    // 调整父级时需校验父节点存在且不会形成环
     if (dto.parentId !== undefined) {
       if (dto.parentId === id) throw BusinessException.business('父级菜单不能是自己');
       await this.assertParentExists(dto.parentId);
@@ -58,6 +61,7 @@ export class MenuService {
     const menu = await this.menuRepository.findOne({ where: { id } });
     if (!menu) throw BusinessException.notFound('菜单不存在');
 
+    // 删除前置校验：存在子菜单会导致子节点悬挂；存在角色授权会误删权限关联
     const childCount = await this.menuRepository.count({ where: { parentId: id } });
     if (childCount > 0) throw BusinessException.business('请先删除子级菜单');
 
@@ -69,6 +73,7 @@ export class MenuService {
     return { success: true };
   }
 
+  /** 按菜单类型校验必填字段：dir/menu 需 path、menu 需 component、button 需 permission */
   private validateFields(type: string, dto: Partial<SysMenu>): void {
     if (type === 'menu') {
       if (!dto.path) throw BusinessException.badRequest('页面类型菜单必须填写路由路径');
@@ -88,7 +93,7 @@ export class MenuService {
     if (parent.type === 'button') throw BusinessException.badRequest('按钮不能作为父级菜单');
   }
 
-  /** 防止把父级改成自己的子孙节点，形成环 */
+  /** 从新父节点向上回溯祖先链，防止把父级改成自己的子孙节点形成环 */
   private async assertNoCycle(id: number, parentId: number): Promise<void> {
     const all = await this.menuRepository.find();
     let cursor = all.find((item) => item.id === parentId);

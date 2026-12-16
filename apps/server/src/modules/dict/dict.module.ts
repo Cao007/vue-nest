@@ -1,3 +1,4 @@
+/** 数据字典模块：注册字典类型/字典项仓储并导出 DictService。 */
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DictController } from './dict.controller';

@@ -1,5 +1,6 @@
 @use './variables' as *;
 
+/* 全局 CSS 变量：布局尺寸与圆角；颜色优先使用 Element Plus 变量以便暗色模式自动适配 */
 :root {
   --app-aside-width: 224px;
   --app-aside-collapsed-width: 64px;
@@ -8,6 +9,7 @@
   --app-radius: 10px;
 }
 
+/* 暗色模式只需覆盖自定义背景，Element Plus 组件变量来自 theme-chalk/dark/css-vars.css */
 html.dark {
   --app-bg: #101014;
 }
@@ -151,6 +153,7 @@ a {
     user-select: none;
   }
 
+  /* 拖拽排序中：被拖标签保持高亮，其余标签降低透明度表示让位 */
   &__wrap.is-sorting {
     cursor: grabbing;
 
@@ -213,6 +216,7 @@ a {
   flex: 1;
 }
 
+/* 业务页通用容器：白色卡片承载搜索区、工具条与表格 */
 .page-card {
   background: var(--el-bg-color);
   border-radius: var(--app-radius);
@@ -248,7 +252,8 @@ a {
   margin-top: 16px;
 }
 
-/* ---------- 登录页 ---------- */
+/* ---------- 登录页 ----------
+ * 登录页使用固定的深色渐变背景，不随暗色/亮色主题切换，因此内部文字与强调色直接写死而非走 CSS 变量。 */
 .login-page {
   min-height: 100vh;
   display: flex;

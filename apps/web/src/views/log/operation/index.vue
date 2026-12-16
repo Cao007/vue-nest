@@ -138,6 +138,7 @@
 </template>
 
 <script setup lang="ts">
+// 操作日志：按操作人、请求路径、状态与时间范围分页查询；支持查看请求参数详情与清空日志。
 import Pagination from '@/components/Pagination.vue';
 import DataTable from '@/components/DataTable.vue';
 import TableColumnSetting from '@/components/TableColumnSetting.vue';
@@ -156,6 +157,7 @@ type TagType = 'primary' | 'success' | 'info' | 'warning' | 'danger';
 
 const { t } = useI18n();
 
+// 'log-operation' 为列显示/顺序的本地持久化 key，列标题通过 labelKey 交给 DataTable 做多语言解析
 const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('log-operation', [
   { key: 'module', labelKey: 'log.operation.columns.module', prop: 'module', minWidth: 110 },
   { key: 'action', labelKey: 'log.operation.columns.action', prop: 'action', minWidth: 120 },
@@ -188,11 +190,13 @@ const query = reactive({
   status: undefined as number | undefined
 });
 
+// 日期范围单独保存，请求时拆成 startTime/endTime 两个参数
 const dateRange = ref<[string, string] | null>(null);
 
 const detailVisible = ref(false);
 const currentRow = ref<OperationLogItem | null>(null);
 
+// 不同 HTTP 方法映射到不同标签色，未知方法兜底为 info
 const methodTagMap: Record<string, TagType> = {
   GET: 'success',
   POST: 'primary',
@@ -205,6 +209,7 @@ function methodTag(method: string): TagType {
   return methodTagMap[method?.toUpperCase()] ?? 'info';
 }
 
+/** 请求参数以 JSON 字符串落库，展示前尝试格式化；非合法 JSON 时原样输出 */
 function formatParams(raw: string): string {
   if (!raw) return '-';
   try {
@@ -233,6 +238,7 @@ async function loadData(): Promise<void> {
   }
 }
 
+// 修改筛选条件后必须回到第一页，避免停留在旧结果集里不存在的页码
 function handleSearch(): void {
   query.page = 1;
   loadData();
@@ -247,11 +253,13 @@ function handleReset(): void {
   loadData();
 }
 
+// 详情直接复用列表行数据，不做额外接口请求
 function openDetail(row: OperationLogItem): void {
   currentRow.value = row;
   detailVisible.value = true;
 }
 
+/** 清空全部操作日志不可恢复，先二次确认；成功后回到第一页重新加载 */
 async function handleClear(): Promise<void> {
   try {
     await ElMessageBox.confirm(t('log.operation.clearConfirm'), t('common.tip'), {

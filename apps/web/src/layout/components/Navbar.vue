@@ -58,6 +58,10 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import Breadcrumb from './Breadcrumb.vue';
 
+/**
+ * 顶部导航栏：侧边栏折叠、面包屑、语言切换、暗色模式切换与用户下拉（个人中心 / 退出登录）。
+ * 用户名称、头像取自 userStore.profile（由路由守卫拉取）。
+ */
 const appStore = useAppStore();
 const userStore = useUserStore();
 const router = useRouter();
@@ -81,6 +85,7 @@ async function handleCommand(command: string): Promise<void> {
   }
   if (command === 'logout') {
     try {
+      // 取消确认框会 reject，捕获后直接返回；确认后由 userStore 清理本地状态并整页跳转登录页
       await ElMessageBox.confirm(t('navbar.logoutConfirm'), t('common.tip'), {
         type: 'warning',
         confirmButtonText: t('navbar.logoutConfirmButton'),

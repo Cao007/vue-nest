@@ -1,3 +1,7 @@
+/**
+ * token 读写封装：存储 key 复用 @admin/shared 中的常量，保证与后端/其他工具约定一致。
+ * 现使用 localStorage，后续若改为 Cookie 或 sessionStorage 只需改这里，调用方无感知。
+ */
 import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY } from '@admin/shared';
 
 /** token 统一读写，便于后续改成 Cookie / sessionStorage */

@@ -1,3 +1,4 @@
+/** 实体：系统参数表 sys_config，config_key 唯一，builtin=1 的内置参数不可删除。 */
 import { BaseEntity } from '@/common/entities/base.entity';
 import { Column, Entity, Index } from 'typeorm';
 

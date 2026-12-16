@@ -37,6 +37,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
       code = this.mapHttpStatusToCode(status);
     } else if (exception instanceof QueryFailedError) {
+      // SQL 细节只写日志，响应里返回通用提示，避免泄漏表结构
       this.logger.error(`数据库操作失败：${(exception as Error).message}`);
       message = '数据库操作失败，请稍后重试';
       code = BusinessCode.INTERNAL_ERROR;

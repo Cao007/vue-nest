@@ -1,3 +1,4 @@
+/** 日志查询 DTO：操作日志/登录日志的分页与筛选条件，时间字符串按 'YYYY-MM-DD HH:mm:ss' 直接参与 SQL 比较。 */
 import { PageQueryDto } from '@/common/dto/page.dto';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';

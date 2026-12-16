@@ -45,6 +45,7 @@
       </template>
       <template #status="{ row }">
         <!-- el-table 会用空 row 预渲染列插槽，此处跳过，避免开关拿到 undefined 报错 -->
+        <!-- 内置 admin 账号不允许通过行内开关禁用 -->
         <el-switch
           v-if="row?.status !== undefined"
           v-model="row.status"
@@ -77,6 +78,7 @@
         >
           {{ t('system.user.resetPassword') }}
         </el-button>
+        <!-- 禁止删除内置 admin 与当前登录账号自身 -->
         <el-button
           v-perms="'system:user:delete'"
           link
@@ -202,6 +204,7 @@
 </template>
 
 <script setup lang="ts">
+// 用户管理：用户增删改查、行内启停、分配角色与重置密码；内置 admin 与当前登录账号受保护不可禁用/删除。
 import Pagination from '@/components/Pagination.vue';
 import DataTable from '@/components/DataTable.vue';
 import TableColumnSetting from '@/components/TableColumnSetting.vue';
@@ -228,6 +231,7 @@ defineOptions({ name: 'SystemUserPage' });
 const { t } = useI18n();
 const userStore = useUserStore();
 
+// 列配置：表名 'system-user' 同时作为本地持久化 key；labelKey 交给 DataTable 做多语言解析
 const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('system-user', [
   { key: 'id', label: 'ID', prop: 'id', width: 70 },
   { key: 'username', labelKey: 'system.user.columns.username', prop: 'username', minWidth: 120 },
@@ -242,6 +246,7 @@ const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('sy
   },
   { key: 'status', labelKey: 'system.user.columns.status', width: 90 },
   { key: 'lastLoginAt', labelKey: 'system.user.columns.lastLoginAt', width: 170 },
+  // 操作列固定在右侧；360px 为英文文案（Edit / Assign Roles / Reset Password / Delete）预留单行宽度
   { key: 'actions', labelKey: 'system.user.columns.actions', width: 360, fixed: 'right' }
 ]);
 
@@ -277,6 +282,7 @@ const dialogTitle = computed(() =>
   editingId.value ? t('system.user.editTitle', { name: form.username }) : t('system.user.createTitle')
 );
 
+// 表单校验规则依赖 t()，用 computed 保证语言切换后提示实时更新
 const formRules = computed<FormRules>(() => ({
   username: [
     { required: true, message: t('system.user.usernameRequired'), trigger: 'blur' },
@@ -376,6 +382,7 @@ async function handleSubmit(): Promise<void> {
 
   submitting.value = true;
   try {
+    // 编辑分支不提交 password：密码字段仅在新增时展示，修改密码统一走“重置密码”入口
     if (editingId.value) {
       await updateUser(editingId.value, {
         username: form.username,
@@ -407,6 +414,7 @@ async function handleSubmit(): Promise<void> {
   }
 }
 
+/** 行内开关变更后立即保存；接口失败时把本地状态翻转回去，避免界面与后端不一致 */
 async function handleStatusChange(row: UserItem): Promise<void> {
   try {
     await updateUser(row.id, { status: row.status });
@@ -416,6 +424,7 @@ async function handleStatusChange(row: UserItem): Promise<void> {
   }
 }
 
+// 分配角色弹窗：记录目标用户并回填其当前已有角色
 function openAssignRoles(row: UserItem): void {
   currentRow.value = row;
   roleForm.roleIds = row.roles?.map((role) => role.id) ?? [];
@@ -435,6 +444,7 @@ async function handleAssignRoles(): Promise<void> {
   }
 }
 
+// 重置密码弹窗：复用 currentRow 记录目标用户，每次打开清空上次输入
 function openResetPassword(row: UserItem): void {
   currentRow.value = row;
   passwordForm.password = '';
@@ -456,6 +466,7 @@ async function handleResetPassword(): Promise<void> {
   }
 }
 
+/** 删除用户前二次确认；内置 admin 与当前账号的删除按钮已在模板中禁用 */
 async function handleDelete(row: UserItem): Promise<void> {
   try {
     await ElMessageBox.confirm(t('system.user.deleteConfirm', { name: row.username }), t('common.tip'), {
@@ -472,6 +483,7 @@ async function handleDelete(row: UserItem): Promise<void> {
 }
 
 onMounted(async () => {
+  // 用户列表与角色下拉互不依赖，并行加载
   await Promise.all([loadData(), loadRoles()]);
 });
 </script>

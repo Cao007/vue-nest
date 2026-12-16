@@ -1,14 +1,17 @@
+/** 任务处理器注册表：维护 handler 标识到实现函数的映射，内置处理器在 onModuleInit 中集中注册。 */
 import { LogService } from '@/modules/log/log.service';
 import { PermissionService } from '@/modules/permission/permission.service';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import dayjs from 'dayjs';
 import type { SysJob } from './entities/job.entity';
 
+/** 处理器上下文：job 为数据库中的任务定义，params 为任务 params 字段解析后的 JSON 对象 */
 export interface JobHandlerContext {
   job: SysJob;
   params: Record<string, unknown>;
 }
 
+/** 处理器实现：返回可写入日志的结果文本，抛错视为本次任务执行失败 */
 export type JobHandlerFn = (context: JobHandlerContext) => Promise<string>;
 
 /**
@@ -26,6 +29,7 @@ export class JobHandlerRegistry implements OnModuleInit {
     private readonly permissionService: PermissionService
   ) {}
 
+  /** 注册内置处理器；名称需与任务记录的 handler 字段一致 */
   onModuleInit(): void {
     this.register('heartbeat', async () => {
       this.logger.log('心跳任务执行中…');

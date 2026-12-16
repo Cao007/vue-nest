@@ -1,3 +1,4 @@
+/** 文件存储服务：统一做大小与扩展名白名单校验，再委托给 local/oss 适配器。 */
 import { BusinessException } from '@/common/exceptions/business.exception';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -38,10 +39,12 @@ export class StorageService {
     localAdapter: LocalStorageAdapter,
     ossAdapter: OssStorageAdapter
   ) {
+    // 启动时按 STORAGE_TYPE 选定适配器，运行期不再切换
     this.adapter = this.configService.get<string>('storage.type') === 'oss' ? ossAdapter : localAdapter;
     this.maxSize = this.configService.get<number>('storage.maxSize') ?? 10 * 1024 * 1024;
   }
 
+  /** 上传入口：校验非空、大小上限与扩展名白名单后交给当前适配器保存 */
   async upload(file: StorageFile): Promise<UploadResult> {
     if (!file || !file.buffer || file.size === 0) {
       throw BusinessException.badRequest('请选择要上传的文件');

@@ -40,6 +40,10 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * 表格列设置弹层：列出全部列（含隐藏列），支持勾选显隐与拖拽排序。
+ * 仅负责交互并 emit(toggle / move / reset)，列状态与 localStorage 持久化由 useTableColumns 负责。
+ */
 import type { TableColumn } from '@/composables/useTableColumns';
 import { Rank, Setting } from '@element-plus/icons-vue';
 import { ref } from 'vue';

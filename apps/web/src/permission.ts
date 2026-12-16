@@ -13,6 +13,8 @@ NProgress.configure({ showSpinner: false });
  * 1. 未登录 -> 登录页（带 redirect）；
  * 2. 已登录但未加载权限 -> 拉取 profile，动态挂载路由后重新导航；
  * 3. 已加载 -> 直接放行。
+ * 约定：动态路由统一挂在名为 Layout 的静态路由下，最后追加 CatchAll 兜底 404；
+ * afterEach 负责结束进度条并把当前页加入多页签，onError 兜底关闭进度条。
  */
 export function setupRouterGuard(router: Router): void {
   router.beforeEach(async (to) => {

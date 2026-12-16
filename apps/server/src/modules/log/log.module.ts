@@ -1,3 +1,4 @@
+/** 日志模块：注册日志实体仓储并导出 LogService，供认证流程与操作日志拦截器复用。 */
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SysLoginLog } from './entities/login-log.entity';

@@ -1,3 +1,4 @@
+/** OSS 存储适配器：基于 S3 协议对接 RustFS/MinIO/云 OSS，负责 bucket 初始化、上传、删除与 URL 拼接。 */
 import { BusinessCode } from '@admin/shared';
 import { BusinessException } from '@/common/exceptions/business.exception';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
@@ -50,6 +51,7 @@ export class OssStorageAdapter implements StorageAdapter, OnModuleInit {
     });
   }
 
+  /** 仅当 STORAGE_TYPE=oss 时预初始化 bucket，失败不阻断应用启动 */
   async onModuleInit(): Promise<void> {
     if (this.configService.get<string>('storage.type') !== 'oss') return;
 
@@ -62,6 +64,7 @@ export class OssStorageAdapter implements StorageAdapter, OnModuleInit {
     }
   }
 
+  /** 上传对象：key 规则与本地一致（YYYY/MM/uuid.ext），失败统一转业务异常 */
   async save(file: StorageFile): Promise<UploadResult> {
     if (!this.options.accessKey || !this.options.secretKey) {
       throw new BusinessException(
@@ -107,6 +110,7 @@ export class OssStorageAdapter implements StorageAdapter, OnModuleInit {
     }
   }
 
+  /** 懒初始化 bucket：并发调用共享同一个 Promise，失败后置空以便下次请求重试 */
   private ensureBucket(): Promise<void> {
     if (!this.bucketReady) {
       this.bucketReady = this.createBucketIfAbsent().catch((error: unknown) => {
@@ -155,6 +159,7 @@ export class OssStorageAdapter implements StorageAdapter, OnModuleInit {
       .catch((error: unknown) => this.logger.warn(`设置 bucket 公读策略失败：${(error as Error).message}`));
   }
 
+  /** 优先使用 publicUrl（CDN/自定义域名），未配置时回退到 endpoint/bucket */
   private buildUrl(key: string): string {
     const base = this.options.publicUrl || `${this.options.endpoint}/${this.options.bucket}`;
     return `${base.replace(/\/+$/, '')}/${key}`;

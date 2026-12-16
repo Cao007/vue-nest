@@ -42,6 +42,7 @@ export class CaptchaService {
       ignoreChars: '0o1ilI'
     });
 
+    // 答案统一转小写入库，校验时忽略大小写；TTL 固定 120 秒
     const captchaId = randomUUID();
     await this.redisService.set(CacheKey.captcha(captchaId), captcha.text.toLowerCase(), 120);
 
@@ -52,6 +53,7 @@ export class CaptchaService {
     };
   }
 
+  /** 校验失败直接抛错且保留答案（允许重试），校验通过后删除 key 防止重复使用 */
   async verify(captchaId?: string, code?: string): Promise<void> {
     if (!this.enabled) return;
 

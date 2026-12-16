@@ -22,10 +22,12 @@ export class PermissionGuard implements CanActivate {
       context.getHandler(),
       context.getClass()
     ]);
+    // 未标注 @Perms() 的接口只要求登录，不校验具体权限点
     if (!required || required.length === 0) return true;
 
     const request = context.switchToHttp().getRequest<{ user?: AuthUser }>();
     const user = request.user;
+    // JwtAuthGuard 必须先于本守卫执行，正常情况下 user 已存在
     if (!user) throw BusinessException.unauthorized();
 
     const access = await this.permissionService.getUserAccess(user.userId);

@@ -6,7 +6,11 @@ import { clearTokens, setTokens } from '@/utils/auth';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
-/** 当前登录用户：token 持久化 + 用户信息/权限一次性拉取 */
+/**
+ * 当前登录用户状态：token 存 localStorage，profile 仅存内存。
+ * login 只负责换取并保存 token；profile 由路由守卫在首次进入时调用 fetchProfile 拉取。
+ * 这里不持有 permissionStore，避免循环依赖（守卫负责联动两者）。
+ */
 export const useUserStore = defineStore('user', () => {
   const profile = ref<ProfileResult | null>(null);
 
@@ -32,6 +36,7 @@ export const useUserStore = defineStore('user', () => {
     window.location.href = '/login';
   }
 
+  /** 仅清理本地登录态（token、profile、会话页签），不请求后端；登录失效时由守卫调用 */
   function resetLocal(): void {
     clearTokens();
     profile.value = null;

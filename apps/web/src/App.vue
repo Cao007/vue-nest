@@ -5,6 +5,10 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * 根组件：用 el-config-provider 把 Element Plus 组件语言绑定到 appStore.locale，
+ * 并监听语言变化同步刷新浏览器标签页标题。
+ */
 import { useAppStore } from '@/store/app';
 import { updateDocumentTitle } from '@/utils/i18n';
 import en from 'element-plus/es/locale/lang/en';

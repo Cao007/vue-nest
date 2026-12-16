@@ -1,3 +1,4 @@
+/** 定时任务模块：注册 BullMQ 队列、任务服务、处理器注册表与队列消费者。 */
 import { LogModule } from '@/modules/log/log.module';
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';

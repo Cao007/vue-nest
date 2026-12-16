@@ -1,3 +1,4 @@
+/** 数据字典接口层：字典类型与字典项 CRUD，以及按编码获取启用项（前端缓存用）。 */
 import { Log, Perms } from '@/common/decorators/auth.decorators';
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -85,6 +86,7 @@ export class DictController {
     return this.dictService.removeItem(id);
   }
 
+  /** 不挂 @Perms：登录用户即可访问，供前端下拉选项等场景拉取字典数据 */
   @Get('data/:code')
   @ApiOperation({ summary: '按字典编码获取启用项（前端缓存使用）' })
   dataByCode(@Param('code') code: string) {

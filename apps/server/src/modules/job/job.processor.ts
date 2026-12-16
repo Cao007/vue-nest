@@ -1,3 +1,4 @@
+/** 定时任务队列消费者：按 jobId 回查任务定义并执行处理器，回写执行统计。 */
 import { Logger } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -19,6 +20,11 @@ export class JobProcessor extends WorkerHost {
     super();
   }
 
+  /**
+   * 消费一条队列消息：参数 JSON 解析失败按空参数执行；
+   * 仅成功时更新 lastRunAt 与 runCount，失败时抛出异常让 BullMQ 标记任务失败。
+   * 未显式配置并发，BullMQ 默认单并发消费同一队列。
+   */
   async process(job: Job<JobRunPayload>): Promise<void> {
     const record = await this.jobRepository.findOne({ where: { id: job.data.jobId } });
     if (!record) {

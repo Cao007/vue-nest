@@ -1,3 +1,4 @@
+/** 健康检查接口层：无鉴权探针，检查 MySQL 与 Redis 连通性并返回服务状态。 */
 import { Public } from '@/common/decorators/auth.decorators';
 import { RedisService } from '@/redis/redis.service';
 import { Controller, Get } from '@nestjs/common';
@@ -15,6 +16,7 @@ export class HealthController {
     private readonly configService: ConfigService
   ) {}
 
+  /** 探针：MySQL/Redis 分别探测，任一不可用返回 degraded（HTTP 状态仍为 200） */
   @Public()
   @Get()
   @ApiOperation({ summary: '服务健康状态' })

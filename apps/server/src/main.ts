@@ -1,3 +1,7 @@
+/**
+ * 服务启动入口：全局前缀 / CORS / 静态文件 / 校验管道 / Swagger 配置。
+ * 业务相关的全局守卫、拦截器、异常过滤器在 AppModule 中注册。
+ */
 import { BusinessCode } from '@admin/shared';
 import { AppModule } from './app.module';
 import { BusinessException } from './common/exceptions/business.exception';
@@ -29,8 +33,16 @@ async function bootstrap(): Promise<void> {
   mkdirSync(uploadDir, { recursive: true });
 
   app.setGlobalPrefix(prefix);
+  const corsOrigin = configService.get<string>('app.corsOrigin') ?? '*';
   app.enableCors({
-    origin: true,
+    // 支持单个域名或逗号分隔的多个域名；'*' 时回显请求 Origin，便于配合 credentials 使用
+    origin:
+      corsOrigin === '*'
+        ? true
+        : corsOrigin
+            .split(',')
+            .map((item) => item.trim())
+            .filter(Boolean),
     credentials: true
   });
   // 本地上传文件的静态访问：/uploads/2026/01/xxx.png
@@ -39,6 +51,7 @@ async function bootstrap(): Promise<void> {
 
   app.useGlobalPipes(
     new ValidationPipe({
+      // whitelist 剔除 DTO 未声明字段；校验失败统一转成业务异常，走 BusinessCode.VALIDATION_FAILED
       whitelist: true,
       transform: true,
       transformOptions: { enableImplicitConversion: true },

@@ -1,3 +1,4 @@
+/** 菜单管理接口；菜单类型分 dir/menu/button，button 仅承载权限标识 */
 import type { MenuItem, MenuType } from './types';
 import { request } from './request';
 

@@ -1,3 +1,4 @@
+/** 仪表盘接口层：概览、登录趋势与最近动态；仅需登录，不设 @Perms 权限点。 */
 import { Controller, DefaultValuePipe, Get, ParseIntPipe, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { DashboardService } from './dashboard.service';

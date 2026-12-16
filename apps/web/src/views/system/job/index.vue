@@ -118,6 +118,7 @@
 </template>
 
 <script setup lang="ts">
+// 定时任务：维护任务名、处理器（后端注册的 handler）、Cron 表达式与 JSON 参数，支持启停、立即执行。
 import Pagination from '@/components/Pagination.vue';
 import DataTable from '@/components/DataTable.vue';
 import TableColumnSetting from '@/components/TableColumnSetting.vue';
@@ -142,6 +143,7 @@ defineOptions({ name: 'SystemJobPage' });
 
 const { t } = useI18n();
 
+// 'system-job' 为列显示/顺序的本地持久化 key，列标题通过 labelKey 交给 DataTable 做多语言解析
 const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('system-job', [
   { key: 'name', labelKey: 'system.job.columns.name', prop: 'name', minWidth: 140 },
   {
@@ -195,6 +197,7 @@ const dialogTitle = computed(() =>
   editingId.value ? t('system.job.editTitle', { name: form.name }) : t('system.job.createTitle')
 );
 
+// 校验规则依赖 t()，使用 computed 保证切换语言后提示文案同步更新
 const formRules = computed<FormRules>(() => ({
   name: [{ required: true, message: t('system.job.nameRequired'), trigger: 'blur' }],
   handler: [{ required: true, message: t('system.job.handlerRequired'), trigger: 'change' }],
@@ -217,10 +220,12 @@ async function loadData(): Promise<void> {
   }
 }
 
+// 处理器下拉来自后端已注册的 handler 列表，仅可从中选择
 async function loadHandlers(): Promise<void> {
   handlerOptions.value = await listJobHandlers();
 }
 
+// 修改筛选条件后必须回到第一页，避免停留在旧结果集里不存在的页码
 function handleSearch(): void {
   query.page = 1;
   loadData();
@@ -261,6 +266,7 @@ async function handleSubmit(): Promise<void> {
   const valid = await formRef.value.validate().catch(() => false);
   if (!valid) return;
 
+  // 参数以自由文本编辑，提交前先校验 JSON 格式，避免非法参数落库后任务执行时才报错
   if (form.params.trim()) {
     try {
       JSON.parse(form.params);
@@ -276,6 +282,7 @@ async function handleSubmit(): Promise<void> {
       name: form.name,
       handler: form.handler,
       cron: form.cron,
+      // 空参数转为 undefined，不把空串写入后端
       params: form.params || undefined,
       status: form.status,
       remark: form.remark
@@ -294,6 +301,7 @@ async function handleSubmit(): Promise<void> {
   }
 }
 
+/** 行内开关变更后立即保存；接口失败时把本地状态翻转回去，避免界面与后端不一致 */
 async function handleStatusChange(row: JobItem): Promise<void> {
   try {
     await changeJobStatus(row.id, row.status);
@@ -303,6 +311,7 @@ async function handleStatusChange(row: JobItem): Promise<void> {
   }
 }
 
+/** 手动触发一次任务执行（异步排队），二次确认后延迟刷新以拿到最新执行时间与次数 */
 async function handleRun(row: JobItem): Promise<void> {
   try {
     await ElMessageBox.confirm(t('system.job.runConfirm', { name: row.name }), t('common.tip'), {
@@ -315,9 +324,11 @@ async function handleRun(row: JobItem): Promise<void> {
   }
   await runJob(row.id);
   ElMessage.success(t('system.job.runQueued'));
+  // 执行是异步的，稍等片刻再刷新列表，避免立刻请求时 lastRunAt/runCount 还没更新
   setTimeout(() => loadData(), 1000);
 }
 
+/** 删除任务前二次确认 */
 async function handleDelete(row: JobItem): Promise<void> {
   try {
     await ElMessageBox.confirm(t('system.job.deleteConfirm', { name: row.name }), t('common.tip'), {
@@ -334,6 +345,7 @@ async function handleDelete(row: JobItem): Promise<void> {
 }
 
 onMounted(async () => {
+  // 列表与处理器下拉互不依赖，并行加载
   await Promise.all([loadData(), loadHandlers()]);
 });
 </script>

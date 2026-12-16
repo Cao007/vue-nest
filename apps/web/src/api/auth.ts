@@ -1,3 +1,4 @@
+/** 认证相关接口：验证码、登录、刷新 token、退出、个人信息与修改密码 */
 import type { CaptchaResult, LoginResult, ProfileResult, TokenPair } from './types';
 import { request } from './request';
 
