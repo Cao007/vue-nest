@@ -29,47 +29,39 @@
         </el-button>
       </div>
       <div class="table-toolbar__right">
+        <TableColumnSetting :columns="columns" @toggle="setVisible" @move="move" @reset="reset" />
         <el-tooltip content="刷新">
           <el-button :icon="Refresh" circle @click="loadData" />
         </el-tooltip>
       </div>
     </div>
 
-    <el-table v-loading="loading" :data="list" border stripe>
-      <el-table-column prop="name" label="任务名称" min-width="140" />
-      <el-table-column prop="handler" label="处理器" min-width="160" show-overflow-tooltip />
-      <el-table-column prop="cron" label="Cron 表达式" width="140" />
-      <el-table-column prop="params" label="参数" min-width="160" show-overflow-tooltip />
-      <el-table-column label="状态" width="90">
-        <template #default="{ row }">
-          <el-switch
-            v-model="row.status"
-            :active-value="1"
-            :inactive-value="0"
-            @change="handleStatusChange(row as JobItem)"
-          />
-        </template>
-      </el-table-column>
-      <el-table-column label="最近执行" width="170">
-        <template #default="{ row }">
-          <span class="text-muted">{{ formatDateTime(row.lastRunAt) }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column prop="runCount" label="执行次数" width="100" align="center" />
-      <el-table-column label="操作" width="210" fixed="right">
-        <template #default="{ row }">
-          <el-button v-perms="'system:job:update'" link type="primary" @click="openEdit(row as JobItem)">
-            编辑
-          </el-button>
-          <el-button v-perms="'system:job:run'" link type="warning" @click="handleRun(row as JobItem)">
-            执行一次
-          </el-button>
-          <el-button v-perms="'system:job:delete'" link type="danger" @click="handleDelete(row as JobItem)">
-            删除
-          </el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+    <DataTable v-loading="loading" :columns="visibleColumns" :data="list" border stripe>
+      <template #status="{ row }">
+        <!-- el-table 会用空 row 预渲染列插槽，此处跳过，避免开关拿到 undefined 报错 -->
+        <el-switch
+          v-if="row?.status !== undefined"
+          v-model="row.status"
+          :active-value="1"
+          :inactive-value="0"
+          @change="handleStatusChange(row as JobItem)"
+        />
+      </template>
+      <template #lastRunAt="{ row }">
+        <span class="text-muted">{{ formatDateTime(row.lastRunAt) }}</span>
+      </template>
+      <template #actions="{ row }">
+        <el-button v-perms="'system:job:update'" link type="primary" @click="openEdit(row as JobItem)">
+          编辑
+        </el-button>
+        <el-button v-perms="'system:job:run'" link type="warning" @click="handleRun(row as JobItem)">
+          执行一次
+        </el-button>
+        <el-button v-perms="'system:job:delete'" link type="danger" @click="handleDelete(row as JobItem)">
+          删除
+        </el-button>
+      </template>
+    </DataTable>
 
     <Pagination
       v-model:page="query.page"
@@ -116,6 +108,9 @@
 
 <script setup lang="ts">
 import Pagination from '@/components/Pagination.vue';
+import DataTable from '@/components/DataTable.vue';
+import TableColumnSetting from '@/components/TableColumnSetting.vue';
+import { useTableColumns } from '@/composables/useTableColumns';
 import {
   changeJobStatus,
   createJob,
@@ -132,6 +127,17 @@ import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'elem
 import { onMounted, reactive, ref } from 'vue';
 
 defineOptions({ name: 'SystemJobPage' });
+
+const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('system-job', [
+  { key: 'name', label: '任务名称', prop: 'name', minWidth: 140 },
+  { key: 'handler', label: '处理器', prop: 'handler', minWidth: 160, showOverflowTooltip: true },
+  { key: 'cron', label: 'Cron 表达式', prop: 'cron', width: 140 },
+  { key: 'params', label: '参数', prop: 'params', minWidth: 160, showOverflowTooltip: true },
+  { key: 'status', label: '状态', width: 90 },
+  { key: 'lastRunAt', label: '最近执行', width: 170 },
+  { key: 'runCount', label: '执行次数', prop: 'runCount', width: 100, align: 'center' },
+  { key: 'actions', label: '操作', width: 210, fixed: 'right' }
+]);
 
 const loading = ref(false);
 const list = ref<JobItem[]>([]);

@@ -46,30 +46,23 @@
         </el-button>
       </div>
       <div class="table-toolbar__right">
+        <TableColumnSetting :columns="columns" @toggle="setVisible" @move="move" @reset="reset" />
         <el-tooltip content="刷新">
           <el-button :icon="Refresh" circle @click="loadData" />
         </el-tooltip>
       </div>
     </div>
 
-    <el-table v-loading="loading" :data="list" border stripe>
-      <el-table-column prop="username" label="账号" min-width="120" />
-      <el-table-column prop="ip" label="IP" width="140" />
-      <el-table-column label="状态" width="90" align="center">
-        <template #default="{ row }">
-          <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-            {{ row.status === 1 ? '成功' : '失败' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="message" label="提示信息" min-width="160" show-overflow-tooltip />
-      <el-table-column prop="userAgent" label="User-Agent" min-width="240" show-overflow-tooltip />
-      <el-table-column label="登录时间" width="170">
-        <template #default="{ row }">
-          <span class="text-muted">{{ formatDateTime(row.createdAt) }}</span>
-        </template>
-      </el-table-column>
-    </el-table>
+    <DataTable v-loading="loading" :columns="visibleColumns" :data="list" border stripe>
+      <template #status="{ row }">
+        <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
+          {{ row.status === 1 ? '成功' : '失败' }}
+        </el-tag>
+      </template>
+      <template #createdAt="{ row }">
+        <span class="text-muted">{{ formatDateTime(row.createdAt) }}</span>
+      </template>
+    </DataTable>
 
     <Pagination
       v-model:page="query.page"
@@ -82,6 +75,9 @@
 
 <script setup lang="ts">
 import Pagination from '@/components/Pagination.vue';
+import DataTable from '@/components/DataTable.vue';
+import TableColumnSetting from '@/components/TableColumnSetting.vue';
+import { useTableColumns } from '@/composables/useTableColumns';
 import { clearLoginLogs, listLoginLogs } from '@/api/log';
 import type { LoginLogItem } from '@/api/types';
 import { formatDateTime } from '@/utils/format';
@@ -90,6 +86,21 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { onMounted, reactive, ref } from 'vue';
 
 defineOptions({ name: 'LogLoginPage' });
+
+const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('log-login', [
+  { key: 'username', label: '账号', prop: 'username', minWidth: 120 },
+  { key: 'ip', label: 'IP', prop: 'ip', width: 140 },
+  { key: 'status', label: '状态', width: 90, align: 'center' },
+  { key: 'message', label: '提示信息', prop: 'message', minWidth: 160, showOverflowTooltip: true },
+  {
+    key: 'userAgent',
+    label: 'User-Agent',
+    prop: 'userAgent',
+    minWidth: 240,
+    showOverflowTooltip: true
+  },
+  { key: 'createdAt', label: '登录时间', width: 170 }
+]);
 
 const loading = ref(false);
 const clearing = ref(false);

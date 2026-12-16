@@ -7,74 +7,61 @@
         </el-button>
       </div>
       <div class="table-toolbar__right">
+        <TableColumnSetting :columns="columns" @toggle="setVisible" @move="move" @reset="reset" />
         <el-tooltip content="刷新">
           <el-button :icon="Refresh" circle @click="loadData" />
         </el-tooltip>
       </div>
     </div>
 
-    <el-table
+    <DataTable
       v-loading="loading"
+      :columns="visibleColumns"
       :data="menuTree"
       row-key="id"
       :tree-props="{ children: 'children' }"
       default-expand-all
       border
     >
-      <el-table-column prop="name" label="名称" min-width="200" />
-      <el-table-column label="图标" width="80" align="center">
-        <template #default="{ row }">
-          <el-icon v-if="row.icon" :size="16">
-            <component :is="row.icon" />
-          </el-icon>
-          <span v-else class="text-muted">-</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="类型" width="90" align="center">
-        <template #default="{ row }">
-          <el-tag :type="typeTagMap[row.type as MenuType]" size="small">{{
-            typeLabel(row.type as MenuType)
-          }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="path" label="路由地址" min-width="150" show-overflow-tooltip />
-      <el-table-column prop="component" label="组件路径" min-width="180" show-overflow-tooltip />
-      <el-table-column prop="permission" label="权限标识" min-width="180" show-overflow-tooltip />
-      <el-table-column prop="sort" label="排序" width="80" align="center" />
-      <el-table-column label="显示" width="90" align="center">
-        <template #default="{ row }">
-          <el-tag :type="row.visible === 1 ? 'primary' : 'info'" size="small">
-            {{ row.visible === 1 ? '显示' : '隐藏' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="状态" width="90" align="center">
-        <template #default="{ row }">
-          <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-            {{ row.status === 1 ? '启用' : '禁用' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="230" fixed="right">
-        <template #default="{ row }">
-          <el-button
-            v-perms="'system:menu:create'"
-            link
-            type="primary"
-            :disabled="row.type === 'button'"
-            @click="openCreate(row as MenuItem)"
-          >
-            新增子级
-          </el-button>
-          <el-button v-perms="'system:menu:update'" link type="primary" @click="openEdit(row as MenuItem)">
-            编辑
-          </el-button>
-          <el-button v-perms="'system:menu:delete'" link type="danger" @click="handleDelete(row as MenuItem)">
-            删除
-          </el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+      <template #icon="{ row }">
+        <el-icon v-if="row.icon" :size="16">
+          <component :is="row.icon" />
+        </el-icon>
+        <span v-else class="text-muted">-</span>
+      </template>
+      <template #type="{ row }">
+        <el-tag :type="typeTagMap[row.type as MenuType]" size="small">{{
+          typeLabel(row.type as MenuType)
+        }}</el-tag>
+      </template>
+      <template #visible="{ row }">
+        <el-tag :type="row.visible === 1 ? 'primary' : 'info'" size="small">
+          {{ row.visible === 1 ? '显示' : '隐藏' }}
+        </el-tag>
+      </template>
+      <template #status="{ row }">
+        <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
+          {{ row.status === 1 ? '启用' : '禁用' }}
+        </el-tag>
+      </template>
+      <template #actions="{ row }">
+        <el-button
+          v-perms="'system:menu:create'"
+          link
+          type="primary"
+          :disabled="row.type === 'button'"
+          @click="openCreate(row as MenuItem)"
+        >
+          新增子级
+        </el-button>
+        <el-button v-perms="'system:menu:update'" link type="primary" @click="openEdit(row as MenuItem)">
+          编辑
+        </el-button>
+        <el-button v-perms="'system:menu:delete'" link type="danger" @click="handleDelete(row as MenuItem)">
+          删除
+        </el-button>
+      </template>
+    </DataTable>
 
     <!-- 新增 / 编辑 -->
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="620px" destroy-on-close>
@@ -148,6 +135,9 @@
 </template>
 
 <script setup lang="ts">
+import DataTable from '@/components/DataTable.vue';
+import TableColumnSetting from '@/components/TableColumnSetting.vue';
+import { useTableColumns } from '@/composables/useTableColumns';
 import { createMenu, deleteMenu, getMenuTree, updateMenu } from '@/api/menu';
 import type { MenuItem, MenuType } from '@/api/types';
 import { Plus, Refresh } from '@element-plus/icons-vue';
@@ -160,6 +150,19 @@ type TagType = 'primary' | 'success' | 'info' | 'warning' | 'danger';
 
 const typeTagMap: Record<MenuType, TagType> = { dir: 'warning', menu: 'primary', button: 'info' };
 const typeLabelMap: Record<MenuType, string> = { dir: '目录', menu: '页面', button: '按钮' };
+
+const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('system-menu', [
+  { key: 'name', label: '名称', prop: 'name', minWidth: 200 },
+  { key: 'icon', label: '图标', width: 80, align: 'center' },
+  { key: 'type', label: '类型', width: 90, align: 'center' },
+  { key: 'path', label: '路由地址', prop: 'path', minWidth: 150, showOverflowTooltip: true },
+  { key: 'component', label: '组件路径', prop: 'component', minWidth: 180, showOverflowTooltip: true },
+  { key: 'permission', label: '权限标识', prop: 'permission', minWidth: 180, showOverflowTooltip: true },
+  { key: 'sort', label: '排序', prop: 'sort', width: 80, align: 'center' },
+  { key: 'visible', label: '显示', width: 90, align: 'center' },
+  { key: 'status', label: '状态', width: 90, align: 'center' },
+  { key: 'actions', label: '操作', width: 230, fixed: 'right' }
+]);
 
 const loading = ref(false);
 const menuTree = ref<MenuItem[]>([]);

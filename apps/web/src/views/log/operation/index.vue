@@ -55,44 +55,30 @@
         </el-button>
       </div>
       <div class="table-toolbar__right">
+        <TableColumnSetting :columns="columns" @toggle="setVisible" @move="move" @reset="reset" />
         <el-tooltip content="刷新">
           <el-button :icon="Refresh" circle @click="loadData" />
         </el-tooltip>
       </div>
     </div>
 
-    <el-table v-loading="loading" :data="list" border stripe>
-      <el-table-column prop="module" label="模块" min-width="110" />
-      <el-table-column prop="action" label="操作" min-width="120" />
-      <el-table-column prop="username" label="操作人" min-width="110" />
-      <el-table-column label="请求方法" width="100" align="center">
-        <template #default="{ row }">
-          <el-tag :type="methodTag(row.method as string)" size="small">{{ row.method }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="path" label="请求路径" min-width="180" show-overflow-tooltip />
-      <el-table-column prop="ip" label="IP" width="140" />
-      <el-table-column label="状态" width="90" align="center">
-        <template #default="{ row }">
-          <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-            {{ row.status === 1 ? '成功' : '失败' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="耗时" width="100" align="center">
-        <template #default="{ row }">{{ row.duration }} ms</template>
-      </el-table-column>
-      <el-table-column label="操作时间" width="170">
-        <template #default="{ row }">
-          <span class="text-muted">{{ formatDateTime(row.createdAt) }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="80" fixed="right">
-        <template #default="{ row }">
-          <el-button link type="primary" @click="openDetail(row as OperationLogItem)">详情</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+    <DataTable v-loading="loading" :columns="visibleColumns" :data="list" border stripe>
+      <template #method="{ row }">
+        <el-tag :type="methodTag(row.method as string)" size="small">{{ row.method }}</el-tag>
+      </template>
+      <template #status="{ row }">
+        <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
+          {{ row.status === 1 ? '成功' : '失败' }}
+        </el-tag>
+      </template>
+      <template #duration="{ row }">{{ row.duration }} ms</template>
+      <template #createdAt="{ row }">
+        <span class="text-muted">{{ formatDateTime(row.createdAt) }}</span>
+      </template>
+      <template #actions="{ row }">
+        <el-button link type="primary" @click="openDetail(row as OperationLogItem)">详情</el-button>
+      </template>
+    </DataTable>
 
     <Pagination
       v-model:page="query.page"
@@ -143,6 +129,9 @@
 
 <script setup lang="ts">
 import Pagination from '@/components/Pagination.vue';
+import DataTable from '@/components/DataTable.vue';
+import TableColumnSetting from '@/components/TableColumnSetting.vue';
+import { useTableColumns } from '@/composables/useTableColumns';
 import { clearOperationLogs, listOperationLogs } from '@/api/log';
 import type { OperationLogItem } from '@/api/types';
 import { formatDateTime } from '@/utils/format';
@@ -153,6 +142,19 @@ import { onMounted, reactive, ref } from 'vue';
 defineOptions({ name: 'LogOperationPage' });
 
 type TagType = 'primary' | 'success' | 'info' | 'warning' | 'danger';
+
+const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('log-operation', [
+  { key: 'module', label: '模块', prop: 'module', minWidth: 110 },
+  { key: 'action', label: '操作', prop: 'action', minWidth: 120 },
+  { key: 'username', label: '操作人', prop: 'username', minWidth: 110 },
+  { key: 'method', label: '请求方法', width: 100, align: 'center' },
+  { key: 'path', label: '请求路径', prop: 'path', minWidth: 180, showOverflowTooltip: true },
+  { key: 'ip', label: 'IP', prop: 'ip', width: 140 },
+  { key: 'status', label: '状态', width: 90, align: 'center' },
+  { key: 'duration', label: '耗时', width: 100, align: 'center' },
+  { key: 'createdAt', label: '操作时间', width: 170 },
+  { key: 'actions', label: '操作', width: 80, fixed: 'right' }
+]);
 
 const loading = ref(false);
 const clearing = ref(false);

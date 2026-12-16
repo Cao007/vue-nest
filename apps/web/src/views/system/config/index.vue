@@ -23,50 +23,41 @@
         </el-button>
       </div>
       <div class="table-toolbar__right">
+        <TableColumnSetting :columns="columns" @toggle="setVisible" @move="move" @reset="reset" />
         <el-tooltip content="刷新">
           <el-button :icon="Refresh" circle @click="loadData" />
         </el-tooltip>
       </div>
     </div>
 
-    <el-table v-loading="loading" :data="list" border stripe>
-      <el-table-column prop="name" label="参数名称" min-width="140" />
-      <el-table-column prop="configKey" label="参数键名" min-width="180" show-overflow-tooltip />
-      <el-table-column prop="configValue" label="参数键值" min-width="200" show-overflow-tooltip />
-      <el-table-column label="内置" width="90" align="center">
-        <template #default="{ row }">
-          <el-tag v-if="row.builtin === 1" type="warning" size="small">内置</el-tag>
-          <span v-else class="text-muted">-</span>
-        </template>
-      </el-table-column>
-      <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip />
-      <el-table-column label="创建时间" width="170">
-        <template #default="{ row }">
-          <span class="text-muted">{{ formatDateTime(row.createdAt) }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="140" fixed="right">
-        <template #default="{ row }">
-          <el-button
-            v-perms="'system:config:update'"
-            link
-            type="primary"
-            @click="openEdit(row as SystemConfigItem)"
-          >
-            编辑
-          </el-button>
-          <el-button
-            v-perms="'system:config:delete'"
-            link
-            type="danger"
-            :disabled="row.builtin === 1"
-            @click="handleDelete(row as SystemConfigItem)"
-          >
-            删除
-          </el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+    <DataTable v-loading="loading" :columns="visibleColumns" :data="list" border stripe>
+      <template #builtin="{ row }">
+        <el-tag v-if="row.builtin === 1" type="warning" size="small">内置</el-tag>
+        <span v-else class="text-muted">-</span>
+      </template>
+      <template #createdAt="{ row }">
+        <span class="text-muted">{{ formatDateTime(row.createdAt) }}</span>
+      </template>
+      <template #actions="{ row }">
+        <el-button
+          v-perms="'system:config:update'"
+          link
+          type="primary"
+          @click="openEdit(row as SystemConfigItem)"
+        >
+          编辑
+        </el-button>
+        <el-button
+          v-perms="'system:config:delete'"
+          link
+          type="danger"
+          :disabled="row.builtin === 1"
+          @click="handleDelete(row as SystemConfigItem)"
+        >
+          删除
+        </el-button>
+      </template>
+    </DataTable>
 
     <Pagination
       v-model:page="query.page"
@@ -101,6 +92,9 @@
 
 <script setup lang="ts">
 import Pagination from '@/components/Pagination.vue';
+import DataTable from '@/components/DataTable.vue';
+import TableColumnSetting from '@/components/TableColumnSetting.vue';
+import { useTableColumns } from '@/composables/useTableColumns';
 import { createConfig, deleteConfig, listConfigs, updateConfig } from '@/api/config';
 import type { SystemConfigItem } from '@/api/types';
 import { formatDateTime } from '@/utils/format';
@@ -109,6 +103,22 @@ import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'elem
 import { onMounted, reactive, ref } from 'vue';
 
 defineOptions({ name: 'SystemConfigPage' });
+
+const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('system-config', [
+  { key: 'name', label: '参数名称', prop: 'name', minWidth: 140 },
+  { key: 'configKey', label: '参数键名', prop: 'configKey', minWidth: 180, showOverflowTooltip: true },
+  {
+    key: 'configValue',
+    label: '参数键值',
+    prop: 'configValue',
+    minWidth: 200,
+    showOverflowTooltip: true
+  },
+  { key: 'builtin', label: '内置', width: 90, align: 'center' },
+  { key: 'remark', label: '备注', prop: 'remark', minWidth: 160, showOverflowTooltip: true },
+  { key: 'createdAt', label: '创建时间', width: 170 },
+  { key: 'actions', label: '操作', width: 140, fixed: 'right' }
+]);
 
 const loading = ref(false);
 const list = ref<SystemConfigItem[]>([]);

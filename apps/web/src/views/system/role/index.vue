@@ -29,51 +29,44 @@
         </el-button>
       </div>
       <div class="table-toolbar__right">
+        <TableColumnSetting :columns="columns" @toggle="setVisible" @move="move" @reset="reset" />
         <el-tooltip content="刷新">
           <el-button :icon="Refresh" circle @click="loadData" />
         </el-tooltip>
       </div>
     </div>
 
-    <el-table v-loading="loading" :data="list" border stripe>
-      <el-table-column prop="name" label="角色名称" min-width="140" />
-      <el-table-column prop="code" label="角色编码" min-width="140" />
-      <el-table-column prop="sort" label="排序" width="80" align="center" />
-      <el-table-column label="状态" width="90">
-        <template #default="{ row }">
-          <el-switch
-            v-model="row.status"
-            :active-value="1"
-            :inactive-value="0"
-            @change="handleStatusChange(row as RoleItem)"
-          />
-        </template>
-      </el-table-column>
-      <el-table-column prop="remark" label="备注" min-width="180" show-overflow-tooltip />
-      <el-table-column label="创建时间" width="170">
-        <template #default="{ row }">
-          <span class="text-muted">{{ formatDateTime(row.createdAt) }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="240" fixed="right">
-        <template #default="{ row }">
-          <el-button v-perms="'system:role:update'" link type="primary" @click="openEdit(row as RoleItem)">
-            编辑
-          </el-button>
-          <el-button
-            v-perms="'system:role:assign-menu'"
-            link
-            type="primary"
-            @click="openAssignMenu(row as RoleItem)"
-          >
-            分配权限
-          </el-button>
-          <el-button v-perms="'system:role:delete'" link type="danger" @click="handleDelete(row as RoleItem)">
-            删除
-          </el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+    <DataTable v-loading="loading" :columns="visibleColumns" :data="list" border stripe>
+      <template #status="{ row }">
+        <!-- el-table 会用空 row 预渲染列插槽，此处跳过，避免开关拿到 undefined 报错 -->
+        <el-switch
+          v-if="row?.status !== undefined"
+          v-model="row.status"
+          :active-value="1"
+          :inactive-value="0"
+          @change="handleStatusChange(row as RoleItem)"
+        />
+      </template>
+      <template #createdAt="{ row }">
+        <span class="text-muted">{{ formatDateTime(row.createdAt) }}</span>
+      </template>
+      <template #actions="{ row }">
+        <el-button v-perms="'system:role:update'" link type="primary" @click="openEdit(row as RoleItem)">
+          编辑
+        </el-button>
+        <el-button
+          v-perms="'system:role:assign-menu'"
+          link
+          type="primary"
+          @click="openAssignMenu(row as RoleItem)"
+        >
+          分配权限
+        </el-button>
+        <el-button v-perms="'system:role:delete'" link type="danger" @click="handleDelete(row as RoleItem)">
+          删除
+        </el-button>
+      </template>
+    </DataTable>
 
     <Pagination
       v-model:page="query.page"
@@ -136,6 +129,9 @@
 
 <script setup lang="ts">
 import Pagination from '@/components/Pagination.vue';
+import DataTable from '@/components/DataTable.vue';
+import TableColumnSetting from '@/components/TableColumnSetting.vue';
+import { useTableColumns } from '@/composables/useTableColumns';
 import { getMenuTree } from '@/api/menu';
 import { assignRoleMenus, createRole, deleteRole, getRoleMenuIds, listRoles, updateRole } from '@/api/role';
 import type { MenuItem, RoleItem } from '@/api/types';
@@ -145,6 +141,16 @@ import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type TreeIn
 import { nextTick, onMounted, reactive, ref } from 'vue';
 
 defineOptions({ name: 'SystemRolePage' });
+
+const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('system-role', [
+  { key: 'name', label: '角色名称', prop: 'name', minWidth: 140 },
+  { key: 'code', label: '角色编码', prop: 'code', minWidth: 140 },
+  { key: 'sort', label: '排序', prop: 'sort', width: 80, align: 'center' },
+  { key: 'status', label: '状态', width: 90 },
+  { key: 'remark', label: '备注', prop: 'remark', minWidth: 180, showOverflowTooltip: true },
+  { key: 'createdAt', label: '创建时间', width: 170 },
+  { key: 'actions', label: '操作', width: 240, fixed: 'right' }
+]);
 
 const loading = ref(false);
 const list = ref<RoleItem[]>([]);

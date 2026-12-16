@@ -29,74 +29,65 @@
         </el-button>
       </div>
       <div class="table-toolbar__right">
+        <TableColumnSetting :columns="columns" @toggle="setVisible" @move="move" @reset="reset" />
         <el-tooltip content="刷新">
           <el-button :icon="Refresh" circle @click="loadData" />
         </el-tooltip>
       </div>
     </div>
 
-    <el-table v-loading="loading" :data="list" border stripe>
-      <el-table-column prop="id" label="ID" width="70" />
-      <el-table-column prop="username" label="账号" min-width="120" />
-      <el-table-column prop="nickname" label="昵称" min-width="120" />
-      <el-table-column label="角色" min-width="160">
-        <template #default="{ row }">
-          <el-tag v-for="role in row.roles" :key="role.id" size="small" class="role-tag">
-            {{ role.name }}
-          </el-tag>
-          <span v-if="!row.roles?.length" class="text-muted">未分配</span>
-        </template>
-      </el-table-column>
-      <el-table-column prop="email" label="邮箱" min-width="180" show-overflow-tooltip />
-      <el-table-column label="状态" width="90">
-        <template #default="{ row }">
-          <el-switch
-            v-model="row.status"
-            :active-value="1"
-            :inactive-value="0"
-            :disabled="row.username === 'admin'"
-            @change="handleStatusChange(row as UserItem)"
-          />
-        </template>
-      </el-table-column>
-      <el-table-column label="最近登录" width="170">
-        <template #default="{ row }">
-          <span class="text-muted">{{ formatDateTime(row.lastLoginAt) }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="300" fixed="right">
-        <template #default="{ row }">
-          <el-button v-perms="'system:user:update'" link type="primary" @click="openEdit(row as UserItem)">
-            编辑
-          </el-button>
-          <el-button
-            v-perms="'system:user:assign-role'"
-            link
-            type="primary"
-            @click="openAssignRoles(row as UserItem)"
-          >
-            分配角色
-          </el-button>
-          <el-button
-            v-perms="'system:user:reset-password'"
-            link
-            type="warning"
-            @click="openResetPassword(row as UserItem)"
-          >
-            重置密码
-          </el-button>
-          <el-button
-            v-perms="'system:user:delete'"
-            link
-            type="danger"
-            :disabled="row.username === 'admin' || row.id === userStore.profile?.user.id"
-            @click="handleDelete(row as UserItem)"
-          >
-            删除
-          </el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+    <DataTable v-loading="loading" :columns="visibleColumns" :data="list" border stripe>
+      <template #roles="{ row }">
+        <el-tag v-for="role in row.roles" :key="role.id" size="small" class="role-tag">
+          {{ role.name }}
+        </el-tag>
+        <span v-if="!row.roles?.length" class="text-muted">未分配</span>
+      </template>
+      <template #status="{ row }">
+        <!-- el-table 会用空 row 预渲染列插槽，此处跳过，避免开关拿到 undefined 报错 -->
+        <el-switch
+          v-if="row?.status !== undefined"
+          v-model="row.status"
+          :active-value="1"
+          :inactive-value="0"
+          :disabled="row.username === 'admin'"
+          @change="handleStatusChange(row as UserItem)"
+        />
+      </template>
+      <template #lastLoginAt="{ row }">
+        <span class="text-muted">{{ formatDateTime(row.lastLoginAt) }}</span>
+      </template>
+      <template #actions="{ row }">
+        <el-button v-perms="'system:user:update'" link type="primary" @click="openEdit(row as UserItem)">
+          编辑
+        </el-button>
+        <el-button
+          v-perms="'system:user:assign-role'"
+          link
+          type="primary"
+          @click="openAssignRoles(row as UserItem)"
+        >
+          分配角色
+        </el-button>
+        <el-button
+          v-perms="'system:user:reset-password'"
+          link
+          type="warning"
+          @click="openResetPassword(row as UserItem)"
+        >
+          重置密码
+        </el-button>
+        <el-button
+          v-perms="'system:user:delete'"
+          link
+          type="danger"
+          :disabled="row.username === 'admin' || row.id === userStore.profile?.user.id"
+          @click="handleDelete(row as UserItem)"
+        >
+          删除
+        </el-button>
+      </template>
+    </DataTable>
 
     <Pagination
       v-model:page="query.page"
@@ -182,6 +173,9 @@
 
 <script setup lang="ts">
 import Pagination from '@/components/Pagination.vue';
+import DataTable from '@/components/DataTable.vue';
+import TableColumnSetting from '@/components/TableColumnSetting.vue';
+import { useTableColumns } from '@/composables/useTableColumns';
 import {
   assignUserRoles,
   createUser,
@@ -201,6 +195,17 @@ import { onMounted, reactive, ref } from 'vue';
 defineOptions({ name: 'SystemUserPage' });
 
 const userStore = useUserStore();
+
+const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('system-user', [
+  { key: 'id', label: 'ID', prop: 'id', width: 70 },
+  { key: 'username', label: '账号', prop: 'username', minWidth: 120 },
+  { key: 'nickname', label: '昵称', prop: 'nickname', minWidth: 120 },
+  { key: 'roles', label: '角色', minWidth: 160 },
+  { key: 'email', label: '邮箱', prop: 'email', minWidth: 180, showOverflowTooltip: true },
+  { key: 'status', label: '状态', width: 90 },
+  { key: 'lastLoginAt', label: '最近登录', width: 170 },
+  { key: 'actions', label: '操作', width: 300, fixed: 'right' }
+]);
 
 const loading = ref(false);
 const list = ref<UserItem[]>([]);

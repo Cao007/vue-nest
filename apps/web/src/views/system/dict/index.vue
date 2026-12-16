@@ -31,51 +31,51 @@
           </el-button>
         </div>
         <div class="table-toolbar__right">
+          <TableColumnSetting
+            :columns="typeColumns"
+            @toggle="setTypeVisible"
+            @move="moveType"
+            @reset="resetType"
+          />
           <el-tooltip content="刷新">
             <el-button :icon="Refresh" circle @click="loadTypes" />
           </el-tooltip>
         </div>
       </div>
 
-      <el-table
+      <DataTable
         v-loading="typeLoading"
+        :columns="visibleTypeColumns"
         :data="types"
         row-key="id"
         highlight-current-row
         border
         @row-click="handleSelectType"
       >
-        <el-table-column prop="name" label="名称" min-width="110" />
-        <el-table-column prop="code" label="编码" min-width="110" />
-        <el-table-column label="状态" width="80" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-              {{ row.status === 1 ? '启用' : '禁用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
-        <el-table-column label="操作" width="150" fixed="right">
-          <template #default="{ row }">
-            <el-button
-              v-perms="'system:dict:update'"
-              link
-              type="primary"
-              @click.stop="openTypeEdit(row as DictTypeItem)"
-            >
-              编辑
-            </el-button>
-            <el-button
-              v-perms="'system:dict:delete'"
-              link
-              type="danger"
-              @click.stop="handleTypeDelete(row as DictTypeItem)"
-            >
-              删除
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+        <template #status="{ row }">
+          <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
+            {{ row.status === 1 ? '启用' : '禁用' }}
+          </el-tag>
+        </template>
+        <template #actions="{ row }">
+          <el-button
+            v-perms="'system:dict:update'"
+            link
+            type="primary"
+            @click.stop="openTypeEdit(row as DictTypeItem)"
+          >
+            编辑
+          </el-button>
+          <el-button
+            v-perms="'system:dict:delete'"
+            link
+            type="danger"
+            @click.stop="handleTypeDelete(row as DictTypeItem)"
+          >
+            删除
+          </el-button>
+        </template>
+      </DataTable>
 
       <Pagination
         v-model:page="query.page"
@@ -97,53 +97,49 @@
             <el-button v-perms="'system:dict:create'" type="primary" :icon="Plus" @click="openItemCreate">
               新增字典项
             </el-button>
+            <TableColumnSetting
+              :columns="itemColumns"
+              @toggle="setItemVisible"
+              @move="moveItem"
+              @reset="resetItem"
+            />
             <el-tooltip content="刷新">
               <el-button :icon="Refresh" circle @click="loadItems" />
             </el-tooltip>
           </div>
         </div>
 
-        <el-table v-loading="itemLoading" :data="items" border stripe>
-          <el-table-column prop="label" label="标签" min-width="130" />
-          <el-table-column prop="value" label="键值" min-width="130" />
-          <el-table-column prop="sort" label="排序" width="80" align="center" />
-          <el-table-column label="标签样式" width="110" align="center">
-            <template #default="{ row }">
-              <el-tag v-if="row.tagType" :type="tagTypeOf(row.tagType)" size="small">
-                {{ row.tagType }}
-              </el-tag>
-              <span v-else class="text-muted">-</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="状态" width="80" align="center">
-            <template #default="{ row }">
-              <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-                {{ row.status === 1 ? '启用' : '禁用' }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip />
-          <el-table-column label="操作" width="130" fixed="right">
-            <template #default="{ row }">
-              <el-button
-                v-perms="'system:dict:update'"
-                link
-                type="primary"
-                @click="openItemEdit(row as DictItemEntry)"
-              >
-                编辑
-              </el-button>
-              <el-button
-                v-perms="'system:dict:delete'"
-                link
-                type="danger"
-                @click="handleItemDelete(row as DictItemEntry)"
-              >
-                删除
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+        <DataTable v-loading="itemLoading" :columns="visibleItemColumns" :data="items" border stripe>
+          <template #tagType="{ row }">
+            <el-tag v-if="row.tagType" :type="tagTypeOf(row.tagType)" size="small">
+              {{ row.tagType }}
+            </el-tag>
+            <span v-else class="text-muted">-</span>
+          </template>
+          <template #status="{ row }">
+            <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
+              {{ row.status === 1 ? '启用' : '禁用' }}
+            </el-tag>
+          </template>
+          <template #actions="{ row }">
+            <el-button
+              v-perms="'system:dict:update'"
+              link
+              type="primary"
+              @click="openItemEdit(row as DictItemEntry)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              v-perms="'system:dict:delete'"
+              link
+              type="danger"
+              @click="handleItemDelete(row as DictItemEntry)"
+            >
+              删除
+            </el-button>
+          </template>
+        </DataTable>
       </template>
       <el-empty v-else description="请先选择左侧字典类型" />
     </div>
@@ -220,6 +216,9 @@
 
 <script setup lang="ts">
 import Pagination from '@/components/Pagination.vue';
+import DataTable from '@/components/DataTable.vue';
+import TableColumnSetting from '@/components/TableColumnSetting.vue';
+import { useTableColumns } from '@/composables/useTableColumns';
 import {
   createDictItem,
   createDictType,
@@ -241,6 +240,36 @@ defineOptions({ name: 'SystemDictPage' });
 type TagType = 'primary' | 'success' | 'info' | 'warning' | 'danger';
 
 const dictStore = useDictStore();
+
+const {
+  columns: typeColumns,
+  visibleColumns: visibleTypeColumns,
+  setVisible: setTypeVisible,
+  move: moveType,
+  reset: resetType
+} = useTableColumns('system-dict-type', [
+  { key: 'name', label: '名称', prop: 'name', minWidth: 110 },
+  { key: 'code', label: '编码', prop: 'code', minWidth: 110 },
+  { key: 'status', label: '状态', width: 80, align: 'center' },
+  { key: 'remark', label: '备注', prop: 'remark', minWidth: 120, showOverflowTooltip: true },
+  { key: 'actions', label: '操作', width: 150, fixed: 'right' }
+]);
+
+const {
+  columns: itemColumns,
+  visibleColumns: visibleItemColumns,
+  setVisible: setItemVisible,
+  move: moveItem,
+  reset: resetItem
+} = useTableColumns('system-dict-item', [
+  { key: 'label', label: '标签', prop: 'label', minWidth: 130 },
+  { key: 'value', label: '键值', prop: 'value', minWidth: 130 },
+  { key: 'sort', label: '排序', prop: 'sort', width: 80, align: 'center' },
+  { key: 'tagType', label: '标签样式', width: 110, align: 'center' },
+  { key: 'status', label: '状态', width: 80, align: 'center' },
+  { key: 'remark', label: '备注', prop: 'remark', minWidth: 140, showOverflowTooltip: true },
+  { key: 'actions', label: '操作', width: 130, fixed: 'right' }
+]);
 
 const tagTypeOptions: { label: string; value: TagType }[] = [
   { label: '主要', value: 'primary' },
