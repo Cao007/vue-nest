@@ -22,14 +22,17 @@
 import { useAppStore } from '@/store/app';
 import { usePermissionStore } from '@/store/permission';
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import SidebarItem from './SidebarItem.vue';
 
 const appStore = useAppStore();
 const permissionStore = usePermissionStore();
 const route = useRoute();
+const { t } = useI18n();
 
-const title = import.meta.env.VITE_APP_TITLE || '中后台管理系统';
+const envTitle = import.meta.env.VITE_APP_TITLE;
+const title = computed(() => envTitle || t('app.title'));
 
 /** 只展示目录与页面，按钮与隐藏菜单不进侧边栏 */
 const menuItems = computed(() =>

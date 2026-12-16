@@ -1,35 +1,35 @@
 <template>
   <div class="page-card">
     <el-form class="search-form" inline @submit.prevent>
-      <el-form-item label="账号">
+      <el-form-item :label="t('log.login.account')">
         <el-input
           v-model="query.username"
-          placeholder="用户账号"
+          :placeholder="t('log.login.accountPlaceholder')"
           clearable
           style="width: 160px"
           @keyup.enter="handleSearch"
         />
       </el-form-item>
-      <el-form-item label="状态">
-        <el-select v-model="query.status" placeholder="全部" clearable style="width: 120px">
-          <el-option label="成功" :value="1" />
-          <el-option label="失败" :value="0" />
+      <el-form-item :label="t('common.status')">
+        <el-select v-model="query.status" :placeholder="t('common.all')" clearable style="width: 120px">
+          <el-option :label="t('common.success')" :value="1" />
+          <el-option :label="t('common.failed')" :value="0" />
         </el-select>
       </el-form-item>
-      <el-form-item label="时间">
+      <el-form-item :label="t('log.login.time')">
         <el-date-picker
           v-model="dateRange"
           type="datetimerange"
           value-format="YYYY-MM-DD HH:mm:ss"
-          range-separator="至"
-          start-placeholder="开始时间"
-          end-placeholder="结束时间"
-          style="width: 360px"
+          :range-separator="t('log.login.rangeSeparator')"
+          :start-placeholder="t('log.login.startPlaceholder')"
+          :end-placeholder="t('log.login.endPlaceholder')"
+          style="width: 380px"
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-        <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">{{ t('common.search') }}</el-button>
+        <el-button :icon="Refresh" @click="handleReset">{{ t('common.reset') }}</el-button>
       </el-form-item>
     </el-form>
 
@@ -42,12 +42,12 @@
           :loading="clearing"
           @click="handleClear"
         >
-          清空登录日志
+          {{ t('log.login.clear') }}
         </el-button>
       </div>
       <div class="table-toolbar__right">
         <TableColumnSetting :columns="columns" @toggle="setVisible" @move="move" @reset="reset" />
-        <el-tooltip content="刷新">
+        <el-tooltip :content="t('common.refresh')">
           <el-button :icon="Refresh" circle @click="loadData" />
         </el-tooltip>
       </div>
@@ -56,7 +56,7 @@
     <DataTable v-loading="loading" :columns="visibleColumns" :data="list" border stripe>
       <template #status="{ row }">
         <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-          {{ row.status === 1 ? '成功' : '失败' }}
+          {{ row.status === 1 ? t('common.success') : t('common.failed') }}
         </el-tag>
       </template>
       <template #createdAt="{ row }">
@@ -84,22 +84,31 @@ import { formatDateTime } from '@/utils/format';
 import { Delete, Refresh, Search } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { onMounted, reactive, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 
 defineOptions({ name: 'LogLoginPage' });
 
+const { t } = useI18n();
+
 const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('log-login', [
-  { key: 'username', label: '账号', prop: 'username', minWidth: 120 },
-  { key: 'ip', label: 'IP', prop: 'ip', width: 140 },
-  { key: 'status', label: '状态', width: 90, align: 'center' },
-  { key: 'message', label: '提示信息', prop: 'message', minWidth: 160, showOverflowTooltip: true },
+  { key: 'username', labelKey: 'log.login.columns.username', prop: 'username', minWidth: 120 },
+  { key: 'ip', labelKey: 'log.login.columns.ip', prop: 'ip', width: 140 },
+  { key: 'status', labelKey: 'log.login.columns.status', width: 90, align: 'center' },
+  {
+    key: 'message',
+    labelKey: 'log.login.columns.message',
+    prop: 'message',
+    minWidth: 160,
+    showOverflowTooltip: true
+  },
   {
     key: 'userAgent',
-    label: 'User-Agent',
+    labelKey: 'log.login.columns.userAgent',
     prop: 'userAgent',
     minWidth: 240,
     showOverflowTooltip: true
   },
-  { key: 'createdAt', label: '登录时间', width: 170 }
+  { key: 'createdAt', labelKey: 'log.login.columns.createdAt', width: 170 }
 ]);
 
 const loading = ref(false);
@@ -149,14 +158,18 @@ function handleReset(): void {
 
 async function handleClear(): Promise<void> {
   try {
-    await ElMessageBox.confirm('确定清空全部登录日志吗？该操作不可恢复。', '提示', { type: 'warning' });
+    await ElMessageBox.confirm(t('log.login.clearConfirm'), t('common.tip'), {
+      type: 'warning',
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel')
+    });
   } catch {
     return;
   }
   clearing.value = true;
   try {
     const result = await clearLoginLogs();
-    ElMessage.success(`已清空 ${result.deleted} 条日志`);
+    ElMessage.success(t('log.login.cleared', { count: result.deleted }));
     query.page = 1;
     await loadData();
   } finally {

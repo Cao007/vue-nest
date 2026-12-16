@@ -1,36 +1,36 @@
 <template>
   <div class="page-card">
     <el-form class="search-form" inline @submit.prevent>
-      <el-form-item label="关键字">
+      <el-form-item :label="t('common.keyword')">
         <el-input
           v-model="query.keyword"
-          placeholder="任务名称 / 处理器"
+          :placeholder="t('system.job.keywordPlaceholder')"
           clearable
           style="width: 220px"
           @keyup.enter="handleSearch"
         />
       </el-form-item>
-      <el-form-item label="状态">
-        <el-select v-model="query.status" placeholder="全部" clearable style="width: 140px">
-          <el-option label="启用" :value="1" />
-          <el-option label="禁用" :value="0" />
+      <el-form-item :label="t('common.status')">
+        <el-select v-model="query.status" :placeholder="t('common.all')" clearable style="width: 140px">
+          <el-option :label="t('common.enabled')" :value="1" />
+          <el-option :label="t('common.disabled')" :value="0" />
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-        <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">{{ t('common.search') }}</el-button>
+        <el-button :icon="Refresh" @click="handleReset">{{ t('common.reset') }}</el-button>
       </el-form-item>
     </el-form>
 
     <div class="table-toolbar">
       <div class="table-toolbar__left">
         <el-button v-perms="'system:job:create'" type="primary" :icon="Plus" @click="openCreate">
-          新增任务
+          {{ t('system.job.create') }}
         </el-button>
       </div>
       <div class="table-toolbar__right">
         <TableColumnSetting :columns="columns" @toggle="setVisible" @move="move" @reset="reset" />
-        <el-tooltip content="刷新">
+        <el-tooltip :content="t('common.refresh')">
           <el-button :icon="Refresh" circle @click="loadData" />
         </el-tooltip>
       </div>
@@ -52,13 +52,13 @@
       </template>
       <template #actions="{ row }">
         <el-button v-perms="'system:job:update'" link type="primary" @click="openEdit(row as JobItem)">
-          编辑
+          {{ t('common.edit') }}
         </el-button>
         <el-button v-perms="'system:job:run'" link type="warning" @click="handleRun(row as JobItem)">
-          执行一次
+          {{ t('system.job.runOnce') }}
         </el-button>
         <el-button v-perms="'system:job:delete'" link type="danger" @click="handleDelete(row as JobItem)">
-          删除
+          {{ t('common.delete') }}
         </el-button>
       </template>
     </DataTable>
@@ -71,36 +71,47 @@
     />
 
     <!-- 新增 / 编辑 -->
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="580px" destroy-on-close>
-      <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
-        <el-form-item label="任务名称" prop="name">
-          <el-input v-model="form.name" placeholder="如：清理临时文件" />
+    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="600px" destroy-on-close>
+      <el-form ref="formRef" :model="form" :rules="formRules" label-width="110px">
+        <el-form-item :label="t('system.job.name')" prop="name">
+          <el-input v-model="form.name" :placeholder="t('system.job.namePlaceholder')" />
         </el-form-item>
-        <el-form-item label="处理器" prop="handler">
-          <el-select v-model="form.handler" placeholder="请选择任务处理器" style="width: 100%">
+        <el-form-item :label="t('system.job.handler')" prop="handler">
+          <el-select
+            v-model="form.handler"
+            :placeholder="t('system.job.handlerPlaceholder')"
+            style="width: 100%"
+          >
             <el-option v-for="handler in handlerOptions" :key="handler" :label="handler" :value="handler" />
           </el-select>
         </el-form-item>
-        <el-form-item label="Cron" prop="cron">
-          <el-input v-model="form.cron" placeholder="0 0 2 * * *" />
-          <div class="text-muted">六段式：秒 分 时 日 月 周</div>
+        <el-form-item :label="t('system.job.cron')" prop="cron">
+          <el-input v-model="form.cron" :placeholder="t('system.job.cronPlaceholder')" />
+          <div class="text-muted">{{ t('system.job.cronHint') }}</div>
         </el-form-item>
-        <el-form-item label="参数">
-          <el-input v-model="form.params" type="textarea" :rows="3" placeholder="JSON 格式，选填" />
+        <el-form-item :label="t('system.job.params')">
+          <el-input
+            v-model="form.params"
+            type="textarea"
+            :rows="3"
+            :placeholder="t('system.job.paramsPlaceholder')"
+          />
         </el-form-item>
-        <el-form-item label="状态">
+        <el-form-item :label="t('common.status')">
           <el-radio-group v-model="form.status">
-            <el-radio :value="1">启用</el-radio>
-            <el-radio :value="0">禁用</el-radio>
+            <el-radio :value="1">{{ t('common.enabled') }}</el-radio>
+            <el-radio :value="0">{{ t('common.disabled') }}</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="选填" />
+        <el-form-item :label="t('common.remark')">
+          <el-input v-model="form.remark" type="textarea" :rows="2" :placeholder="t('common.optional')" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSubmit">确定</el-button>
+        <el-button @click="dialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleSubmit">
+          {{ t('common.confirm') }}
+        </el-button>
       </template>
     </el-dialog>
   </div>
@@ -124,19 +135,34 @@ import type { JobItem } from '@/api/types';
 import { formatDateTime } from '@/utils/format';
 import { Plus, Refresh, Search } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 
 defineOptions({ name: 'SystemJobPage' });
 
+const { t } = useI18n();
+
 const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('system-job', [
-  { key: 'name', label: '任务名称', prop: 'name', minWidth: 140 },
-  { key: 'handler', label: '处理器', prop: 'handler', minWidth: 160, showOverflowTooltip: true },
-  { key: 'cron', label: 'Cron 表达式', prop: 'cron', width: 140 },
-  { key: 'params', label: '参数', prop: 'params', minWidth: 160, showOverflowTooltip: true },
-  { key: 'status', label: '状态', width: 90 },
-  { key: 'lastRunAt', label: '最近执行', width: 170 },
-  { key: 'runCount', label: '执行次数', prop: 'runCount', width: 100, align: 'center' },
-  { key: 'actions', label: '操作', width: 210, fixed: 'right' }
+  { key: 'name', labelKey: 'system.job.columns.name', prop: 'name', minWidth: 140 },
+  {
+    key: 'handler',
+    labelKey: 'system.job.columns.handler',
+    prop: 'handler',
+    minWidth: 160,
+    showOverflowTooltip: true
+  },
+  { key: 'cron', labelKey: 'system.job.columns.cron', prop: 'cron', width: 150 },
+  {
+    key: 'params',
+    labelKey: 'system.job.columns.params',
+    prop: 'params',
+    minWidth: 160,
+    showOverflowTooltip: true
+  },
+  { key: 'status', labelKey: 'system.job.columns.status', width: 90 },
+  { key: 'lastRunAt', labelKey: 'system.job.columns.lastRunAt', width: 170 },
+  { key: 'runCount', labelKey: 'system.job.columns.runCount', prop: 'runCount', width: 120, align: 'center' },
+  { key: 'actions', labelKey: 'system.job.columns.actions', width: 240, fixed: 'right' }
 ]);
 
 const loading = ref(false);
@@ -152,7 +178,6 @@ const query = reactive({
 });
 
 const dialogVisible = ref(false);
-const dialogTitle = ref('新增任务');
 const submitting = ref(false);
 const editingId = ref<number | null>(null);
 const formRef = ref<FormInstance>();
@@ -166,11 +191,15 @@ const form = reactive({
   remark: ''
 });
 
-const formRules: FormRules = {
-  name: [{ required: true, message: '请输入任务名称', trigger: 'blur' }],
-  handler: [{ required: true, message: '请选择处理器', trigger: 'change' }],
-  cron: [{ required: true, message: '请输入 Cron 表达式', trigger: 'blur' }]
-};
+const dialogTitle = computed(() =>
+  editingId.value ? t('system.job.editTitle', { name: form.name }) : t('system.job.createTitle')
+);
+
+const formRules = computed<FormRules>(() => ({
+  name: [{ required: true, message: t('system.job.nameRequired'), trigger: 'blur' }],
+  handler: [{ required: true, message: t('system.job.handlerRequired'), trigger: 'change' }],
+  cron: [{ required: true, message: t('system.job.cronRequired'), trigger: 'blur' }]
+}));
 
 async function loadData(): Promise<void> {
   loading.value = true;
@@ -210,14 +239,12 @@ function resetForm(): void {
 
 function openCreate(): void {
   editingId.value = null;
-  dialogTitle.value = '新增任务';
   resetForm();
   dialogVisible.value = true;
 }
 
 function openEdit(row: JobItem): void {
   editingId.value = row.id;
-  dialogTitle.value = `编辑任务 - ${row.name}`;
   Object.assign(form, {
     name: row.name,
     handler: row.handler,
@@ -238,7 +265,7 @@ async function handleSubmit(): Promise<void> {
     try {
       JSON.parse(form.params);
     } catch {
-      ElMessage.warning('参数不是合法的 JSON');
+      ElMessage.warning(t('system.job.paramsInvalid'));
       return;
     }
   }
@@ -255,10 +282,10 @@ async function handleSubmit(): Promise<void> {
     };
     if (editingId.value) {
       await updateJob(editingId.value, payload);
-      ElMessage.success('修改成功');
+      ElMessage.success(t('common.updateSuccess'));
     } else {
       await createJob(payload);
-      ElMessage.success('新增成功');
+      ElMessage.success(t('common.createSuccess'));
     }
     dialogVisible.value = false;
     await loadData();
@@ -270,7 +297,7 @@ async function handleSubmit(): Promise<void> {
 async function handleStatusChange(row: JobItem): Promise<void> {
   try {
     await changeJobStatus(row.id, row.status);
-    ElMessage.success(row.status === 1 ? '已启用' : '已禁用');
+    ElMessage.success(row.status === 1 ? t('common.statusEnabled') : t('common.statusDisabled'));
   } catch {
     row.status = row.status === 1 ? 0 : 1;
   }
@@ -278,23 +305,31 @@ async function handleStatusChange(row: JobItem): Promise<void> {
 
 async function handleRun(row: JobItem): Promise<void> {
   try {
-    await ElMessageBox.confirm(`确定立即执行任务「${row.name}」吗？`, '提示', { type: 'warning' });
+    await ElMessageBox.confirm(t('system.job.runConfirm', { name: row.name }), t('common.tip'), {
+      type: 'warning',
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel')
+    });
   } catch {
     return;
   }
   await runJob(row.id);
-  ElMessage.success('任务已加入执行队列');
+  ElMessage.success(t('system.job.runQueued'));
   setTimeout(() => loadData(), 1000);
 }
 
 async function handleDelete(row: JobItem): Promise<void> {
   try {
-    await ElMessageBox.confirm(`确定删除任务「${row.name}」吗？`, '提示', { type: 'warning' });
+    await ElMessageBox.confirm(t('system.job.deleteConfirm', { name: row.name }), t('common.tip'), {
+      type: 'warning',
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel')
+    });
   } catch {
     return;
   }
   await deleteJob(row.id);
-  ElMessage.success('删除成功');
+  ElMessage.success(t('common.deleteSuccess'));
   await loadData();
 }
 

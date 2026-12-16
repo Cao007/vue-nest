@@ -1,13 +1,15 @@
 <template>
   <el-popover v-model:visible="visible" placement="bottom-end" :width="230" trigger="click">
     <template #reference>
-      <el-button :icon="Setting" circle title="列设置" />
+      <el-button :icon="Setting" circle :title="t('table.settingTitle')" />
     </template>
 
     <div class="column-setting">
       <div class="column-setting__head">
-        <span class="column-setting__title">列设置</span>
-        <el-button link type="primary" size="small" @click="emit('reset')">重置</el-button>
+        <span class="column-setting__title">{{ t('table.settingTitle') }}</span>
+        <el-button link type="primary" size="small" @click="emit('reset')">
+          {{ t('common.reset') }}
+        </el-button>
       </div>
 
       <ul class="column-setting__list">
@@ -32,7 +34,7 @@
         </li>
       </ul>
 
-      <p class="column-setting__tip">拖动可调整列顺序</p>
+      <p class="column-setting__tip">{{ t('table.settingTip') }}</p>
     </div>
   </el-popover>
 </template>
@@ -41,6 +43,7 @@
 import type { TableColumn } from '@/composables/useTableColumns';
 import { Rank, Setting } from '@element-plus/icons-vue';
 import { ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 
 defineProps<{ columns: TableColumn[] }>();
 
@@ -50,6 +53,7 @@ const emit = defineEmits<{
   reset: [];
 }>();
 
+const { t } = useI18n();
 const visible = ref(false);
 const dragIndex = ref(-1);
 

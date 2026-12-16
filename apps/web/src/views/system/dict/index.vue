@@ -3,31 +3,33 @@
     <!-- 字典类型 -->
     <div class="page-card">
       <el-form class="search-form" inline @submit.prevent>
-        <el-form-item label="关键字">
+        <el-form-item :label="t('common.keyword')">
           <el-input
             v-model="query.keyword"
-            placeholder="名称 / 编码"
+            :placeholder="t('system.dict.keywordPlaceholder')"
             clearable
             style="width: 180px"
             @keyup.enter="handleSearch"
           />
         </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="query.status" placeholder="全部" clearable style="width: 110px">
-            <el-option label="启用" :value="1" />
-            <el-option label="禁用" :value="0" />
+        <el-form-item :label="t('common.status')">
+          <el-select v-model="query.status" :placeholder="t('common.all')" clearable style="width: 120px">
+            <el-option :label="t('common.enabled')" :value="1" />
+            <el-option :label="t('common.disabled')" :value="0" />
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-          <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+          <el-button type="primary" :icon="Search" @click="handleSearch">
+            {{ t('common.search') }}
+          </el-button>
+          <el-button :icon="Refresh" @click="handleReset">{{ t('common.reset') }}</el-button>
         </el-form-item>
       </el-form>
 
       <div class="table-toolbar">
         <div class="table-toolbar__left">
           <el-button v-perms="'system:dict:create'" type="primary" :icon="Plus" @click="openTypeCreate">
-            新增类型
+            {{ t('system.dict.createType') }}
           </el-button>
         </div>
         <div class="table-toolbar__right">
@@ -37,7 +39,7 @@
             @move="moveType"
             @reset="resetType"
           />
-          <el-tooltip content="刷新">
+          <el-tooltip :content="t('common.refresh')">
             <el-button :icon="Refresh" circle @click="loadTypes" />
           </el-tooltip>
         </div>
@@ -54,7 +56,7 @@
       >
         <template #status="{ row }">
           <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-            {{ row.status === 1 ? '启用' : '禁用' }}
+            {{ row.status === 1 ? t('common.enabled') : t('common.disabled') }}
           </el-tag>
         </template>
         <template #actions="{ row }">
@@ -64,7 +66,7 @@
             type="primary"
             @click.stop="openTypeEdit(row as DictTypeItem)"
           >
-            编辑
+            {{ t('common.edit') }}
           </el-button>
           <el-button
             v-perms="'system:dict:delete'"
@@ -72,7 +74,7 @@
             type="danger"
             @click.stop="handleTypeDelete(row as DictTypeItem)"
           >
-            删除
+            {{ t('common.delete') }}
           </el-button>
         </template>
       </DataTable>
@@ -95,7 +97,7 @@
           </div>
           <div class="table-toolbar__right">
             <el-button v-perms="'system:dict:create'" type="primary" :icon="Plus" @click="openItemCreate">
-              新增字典项
+              {{ t('system.dict.createItem') }}
             </el-button>
             <TableColumnSetting
               :columns="itemColumns"
@@ -103,7 +105,7 @@
               @move="moveItem"
               @reset="resetItem"
             />
-            <el-tooltip content="刷新">
+            <el-tooltip :content="t('common.refresh')">
               <el-button :icon="Refresh" circle @click="loadItems" />
             </el-tooltip>
           </div>
@@ -118,7 +120,7 @@
           </template>
           <template #status="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-              {{ row.status === 1 ? '启用' : '禁用' }}
+              {{ row.status === 1 ? t('common.enabled') : t('common.disabled') }}
             </el-tag>
           </template>
           <template #actions="{ row }">
@@ -128,7 +130,7 @@
               type="primary"
               @click="openItemEdit(row as DictItemEntry)"
             >
-              编辑
+              {{ t('common.edit') }}
             </el-button>
             <el-button
               v-perms="'system:dict:delete'"
@@ -136,56 +138,67 @@
               type="danger"
               @click="handleItemDelete(row as DictItemEntry)"
             >
-              删除
+              {{ t('common.delete') }}
             </el-button>
           </template>
         </DataTable>
       </template>
-      <el-empty v-else description="请先选择左侧字典类型" />
+      <el-empty v-else :description="t('system.dict.selectTypeFirst')" />
     </div>
 
     <!-- 类型弹窗 -->
     <el-dialog v-model="typeDialogVisible" :title="typeDialogTitle" width="520px" destroy-on-close>
-      <el-form ref="typeFormRef" :model="typeForm" :rules="typeRules" label-width="80px">
-        <el-form-item label="名称" prop="name">
-          <el-input v-model="typeForm.name" placeholder="如：用户性别" />
+      <el-form ref="typeFormRef" :model="typeForm" :rules="typeRules" label-width="110px">
+        <el-form-item :label="t('system.dict.typeName')" prop="name">
+          <el-input v-model="typeForm.name" :placeholder="t('system.dict.typeNamePlaceholder')" />
         </el-form-item>
-        <el-form-item label="编码" prop="code">
-          <el-input v-model="typeForm.code" placeholder="如：sys_user_sex" :disabled="!!editingTypeId" />
+        <el-form-item :label="t('system.dict.typeCode')" prop="code">
+          <el-input
+            v-model="typeForm.code"
+            :placeholder="t('system.dict.typeCodePlaceholder')"
+            :disabled="!!editingTypeId"
+          />
         </el-form-item>
-        <el-form-item label="状态">
+        <el-form-item :label="t('common.status')">
           <el-radio-group v-model="typeForm.status">
-            <el-radio :value="1">启用</el-radio>
-            <el-radio :value="0">禁用</el-radio>
+            <el-radio :value="1">{{ t('common.enabled') }}</el-radio>
+            <el-radio :value="0">{{ t('common.disabled') }}</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="typeForm.remark" type="textarea" :rows="2" placeholder="选填" />
+        <el-form-item :label="t('common.remark')">
+          <el-input v-model="typeForm.remark" type="textarea" :rows="2" :placeholder="t('common.optional')" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="typeDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleTypeSubmit">确定</el-button>
+        <el-button @click="typeDialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleTypeSubmit">
+          {{ t('common.confirm') }}
+        </el-button>
       </template>
     </el-dialog>
 
     <!-- 字典项弹窗 -->
     <el-dialog v-model="itemDialogVisible" :title="itemDialogTitle" width="520px" destroy-on-close>
-      <el-form ref="itemFormRef" :model="itemForm" :rules="itemRules" label-width="90px">
-        <el-form-item label="所属类型">
-          <span>{{ selectedType?.name }}（{{ selectedType?.code }}）</span>
+      <el-form ref="itemFormRef" :model="itemForm" :rules="itemRules" label-width="120px">
+        <el-form-item :label="t('system.dict.itemType')">
+          <span>{{ selectedType?.name }} ({{ selectedType?.code }})</span>
         </el-form-item>
-        <el-form-item label="标签" prop="label">
-          <el-input v-model="itemForm.label" placeholder="展示文本，如：男" />
+        <el-form-item :label="t('system.dict.label')" prop="label">
+          <el-input v-model="itemForm.label" :placeholder="t('system.dict.labelPlaceholder')" />
         </el-form-item>
-        <el-form-item label="键值" prop="value">
-          <el-input v-model="itemForm.value" placeholder="存储值，如：1" />
+        <el-form-item :label="t('system.dict.value')" prop="value">
+          <el-input v-model="itemForm.value" :placeholder="t('system.dict.valuePlaceholder')" />
         </el-form-item>
-        <el-form-item label="排序">
+        <el-form-item :label="t('common.sort')">
           <el-input-number v-model="itemForm.sort" :min="0" :max="9999" controls-position="right" />
         </el-form-item>
-        <el-form-item label="标签样式">
-          <el-select v-model="itemForm.tagType" clearable placeholder="默认" style="width: 100%">
+        <el-form-item :label="t('system.dict.tagType')">
+          <el-select
+            v-model="itemForm.tagType"
+            clearable
+            :placeholder="t('system.dict.tagTypePlaceholder')"
+            style="width: 100%"
+          >
             <el-option
               v-for="option in tagTypeOptions"
               :key="option.value"
@@ -196,19 +209,21 @@
             </el-option>
           </el-select>
         </el-form-item>
-        <el-form-item label="状态">
+        <el-form-item :label="t('common.status')">
           <el-radio-group v-model="itemForm.status">
-            <el-radio :value="1">启用</el-radio>
-            <el-radio :value="0">禁用</el-radio>
+            <el-radio :value="1">{{ t('common.enabled') }}</el-radio>
+            <el-radio :value="0">{{ t('common.disabled') }}</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="itemForm.remark" type="textarea" :rows="2" placeholder="选填" />
+        <el-form-item :label="t('common.remark')">
+          <el-input v-model="itemForm.remark" type="textarea" :rows="2" :placeholder="t('common.optional')" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="itemDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleItemSubmit">确定</el-button>
+        <el-button @click="itemDialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleItemSubmit">
+          {{ t('common.confirm') }}
+        </el-button>
       </template>
     </el-dialog>
   </div>
@@ -233,12 +248,14 @@ import type { DictItemEntry, DictTypeItem } from '@/api/types';
 import { useDictStore } from '@/store/dict';
 import { Plus, Refresh, Search } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 
 defineOptions({ name: 'SystemDictPage' });
 
 type TagType = 'primary' | 'success' | 'info' | 'warning' | 'danger';
 
+const { t } = useI18n();
 const dictStore = useDictStore();
 
 const {
@@ -248,11 +265,17 @@ const {
   move: moveType,
   reset: resetType
 } = useTableColumns('system-dict-type', [
-  { key: 'name', label: '名称', prop: 'name', minWidth: 110 },
-  { key: 'code', label: '编码', prop: 'code', minWidth: 110 },
-  { key: 'status', label: '状态', width: 80, align: 'center' },
-  { key: 'remark', label: '备注', prop: 'remark', minWidth: 120, showOverflowTooltip: true },
-  { key: 'actions', label: '操作', width: 150, fixed: 'right' }
+  { key: 'name', labelKey: 'system.dict.columns.type.name', prop: 'name', minWidth: 110 },
+  { key: 'code', labelKey: 'system.dict.columns.type.code', prop: 'code', minWidth: 110 },
+  { key: 'status', labelKey: 'system.dict.columns.type.status', width: 80, align: 'center' },
+  {
+    key: 'remark',
+    labelKey: 'system.dict.columns.type.remark',
+    prop: 'remark',
+    minWidth: 120,
+    showOverflowTooltip: true
+  },
+  { key: 'actions', labelKey: 'system.dict.columns.type.actions', width: 150, fixed: 'right' }
 ]);
 
 const {
@@ -262,22 +285,28 @@ const {
   move: moveItem,
   reset: resetItem
 } = useTableColumns('system-dict-item', [
-  { key: 'label', label: '标签', prop: 'label', minWidth: 130 },
-  { key: 'value', label: '键值', prop: 'value', minWidth: 130 },
-  { key: 'sort', label: '排序', prop: 'sort', width: 80, align: 'center' },
-  { key: 'tagType', label: '标签样式', width: 110, align: 'center' },
-  { key: 'status', label: '状态', width: 80, align: 'center' },
-  { key: 'remark', label: '备注', prop: 'remark', minWidth: 140, showOverflowTooltip: true },
-  { key: 'actions', label: '操作', width: 130, fixed: 'right' }
+  { key: 'label', labelKey: 'system.dict.columns.item.label', prop: 'label', minWidth: 130 },
+  { key: 'value', labelKey: 'system.dict.columns.item.value', prop: 'value', minWidth: 130 },
+  { key: 'sort', labelKey: 'system.dict.columns.item.sort', prop: 'sort', width: 80, align: 'center' },
+  { key: 'tagType', labelKey: 'system.dict.columns.item.tagType', width: 110, align: 'center' },
+  { key: 'status', labelKey: 'system.dict.columns.item.status', width: 80, align: 'center' },
+  {
+    key: 'remark',
+    labelKey: 'system.dict.columns.item.remark',
+    prop: 'remark',
+    minWidth: 140,
+    showOverflowTooltip: true
+  },
+  { key: 'actions', labelKey: 'system.dict.columns.item.actions', width: 130, fixed: 'right' }
 ]);
 
-const tagTypeOptions: { label: string; value: TagType }[] = [
-  { label: '主要', value: 'primary' },
-  { label: '成功', value: 'success' },
-  { label: '警告', value: 'warning' },
-  { label: '危险', value: 'danger' },
-  { label: '信息', value: 'info' }
-];
+const tagTypeOptions = computed<{ label: string; value: TagType }[]>(() => [
+  { label: t('system.dict.tagTypes.primary'), value: 'primary' },
+  { label: t('system.dict.tagTypes.success'), value: 'success' },
+  { label: t('system.dict.tagTypes.warning'), value: 'warning' },
+  { label: t('system.dict.tagTypes.danger'), value: 'danger' },
+  { label: t('system.dict.tagTypes.info'), value: 'info' }
+]);
 
 const typeLoading = ref(false);
 const types = ref<DictTypeItem[]>([]);
@@ -297,7 +326,6 @@ const items = ref<DictItemEntry[]>([]);
 const submitting = ref(false);
 
 const typeDialogVisible = ref(false);
-const typeDialogTitle = ref('新增字典类型');
 const editingTypeId = ref<number | null>(null);
 const typeFormRef = ref<FormInstance>();
 const typeForm = reactive({
@@ -306,13 +334,17 @@ const typeForm = reactive({
   status: 1,
   remark: ''
 });
-const typeRules: FormRules = {
-  name: [{ required: true, message: '请输入名称', trigger: 'blur' }],
-  code: [{ required: true, message: '请输入编码', trigger: 'blur' }]
-};
+const typeDialogTitle = computed(() =>
+  editingTypeId.value
+    ? t('system.dict.typeEditTitle', { name: typeForm.name })
+    : t('system.dict.typeCreateTitle')
+);
+const typeRules = computed<FormRules>(() => ({
+  name: [{ required: true, message: t('system.dict.typeNameRequired'), trigger: 'blur' }],
+  code: [{ required: true, message: t('system.dict.typeCodeRequired'), trigger: 'blur' }]
+}));
 
 const itemDialogVisible = ref(false);
-const itemDialogTitle = ref('新增字典项');
 const editingItemId = ref<number | null>(null);
 const itemFormRef = ref<FormInstance>();
 const itemForm = reactive({
@@ -323,10 +355,15 @@ const itemForm = reactive({
   status: 1,
   remark: ''
 });
-const itemRules: FormRules = {
-  label: [{ required: true, message: '请输入标签', trigger: 'blur' }],
-  value: [{ required: true, message: '请输入键值', trigger: 'blur' }]
-};
+const itemDialogTitle = computed(() =>
+  editingItemId.value
+    ? t('system.dict.itemEditTitle', { name: itemForm.label })
+    : t('system.dict.itemCreateTitle')
+);
+const itemRules = computed<FormRules>(() => ({
+  label: [{ required: true, message: t('system.dict.labelRequired'), trigger: 'blur' }],
+  value: [{ required: true, message: t('system.dict.valueRequired'), trigger: 'blur' }]
+}));
 
 function tagTypeOf(value: string): TagType {
   const allowed: TagType[] = ['primary', 'success', 'info', 'warning', 'danger'];
@@ -379,14 +416,12 @@ async function handleSelectType(row: DictTypeItem): Promise<void> {
 
 function openTypeCreate(): void {
   editingTypeId.value = null;
-  typeDialogTitle.value = '新增字典类型';
   Object.assign(typeForm, { name: '', code: '', status: 1, remark: '' });
   typeDialogVisible.value = true;
 }
 
 function openTypeEdit(row: DictTypeItem): void {
   editingTypeId.value = row.id;
-  typeDialogTitle.value = `编辑字典类型 - ${row.name}`;
   Object.assign(typeForm, {
     name: row.name,
     code: row.code,
@@ -411,10 +446,10 @@ async function handleTypeSubmit(): Promise<void> {
     };
     if (editingTypeId.value) {
       await updateDictType(editingTypeId.value, payload);
-      ElMessage.success('修改成功');
+      ElMessage.success(t('common.updateSuccess'));
     } else {
       await createDictType(payload);
-      ElMessage.success('新增成功');
+      ElMessage.success(t('common.createSuccess'));
     }
     typeDialogVisible.value = false;
     dictStore.clear();
@@ -427,14 +462,16 @@ async function handleTypeSubmit(): Promise<void> {
 
 async function handleTypeDelete(row: DictTypeItem): Promise<void> {
   try {
-    await ElMessageBox.confirm(`确定删除字典类型「${row.name}」及其字典项吗？`, '提示', {
-      type: 'warning'
+    await ElMessageBox.confirm(t('system.dict.typeDeleteConfirm', { name: row.name }), t('common.tip'), {
+      type: 'warning',
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel')
     });
   } catch {
     return;
   }
   await deleteDictType(row.id);
-  ElMessage.success('删除成功');
+  ElMessage.success(t('common.deleteSuccess'));
   dictStore.clear();
   if (selectedType.value?.id === row.id) {
     selectedType.value = null;
@@ -445,14 +482,12 @@ async function handleTypeDelete(row: DictTypeItem): Promise<void> {
 
 function openItemCreate(): void {
   editingItemId.value = null;
-  itemDialogTitle.value = '新增字典项';
   Object.assign(itemForm, { label: '', value: '', sort: 0, tagType: '', status: 1, remark: '' });
   itemDialogVisible.value = true;
 }
 
 function openItemEdit(row: DictItemEntry): void {
   editingItemId.value = row.id;
-  itemDialogTitle.value = `编辑字典项 - ${row.label}`;
   Object.assign(itemForm, {
     label: row.label,
     value: row.value,
@@ -482,10 +517,10 @@ async function handleItemSubmit(): Promise<void> {
     };
     if (editingItemId.value) {
       await updateDictItem(editingItemId.value, payload);
-      ElMessage.success('修改成功');
+      ElMessage.success(t('common.updateSuccess'));
     } else {
       await createDictItem(payload);
-      ElMessage.success('新增成功');
+      ElMessage.success(t('common.createSuccess'));
     }
     itemDialogVisible.value = false;
     dictStore.clear();
@@ -497,12 +532,16 @@ async function handleItemSubmit(): Promise<void> {
 
 async function handleItemDelete(row: DictItemEntry): Promise<void> {
   try {
-    await ElMessageBox.confirm(`确定删除字典项「${row.label}」吗？`, '提示', { type: 'warning' });
+    await ElMessageBox.confirm(t('system.dict.itemDeleteConfirm', { name: row.label }), t('common.tip'), {
+      type: 'warning',
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel')
+    });
   } catch {
     return;
   }
   await deleteDictItem(row.id);
-  ElMessage.success('删除成功');
+  ElMessage.success(t('common.deleteSuccess'));
   dictStore.clear();
   await loadItems();
 }

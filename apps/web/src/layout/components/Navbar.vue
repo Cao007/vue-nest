@@ -8,7 +8,24 @@
   </div>
 
   <div class="navbar-right">
-    <el-tooltip :content="appStore.dark ? '切换亮色' : '切换暗色'" placement="bottom">
+    <el-dropdown trigger="click" @command="handleLocaleChange">
+      <span class="navbar-locale" :title="t('navbar.language')">
+        <el-icon class="navbar-icon"><Switch /></el-icon>
+        <span class="navbar-locale__text">{{ localeShortLabel }}</span>
+      </span>
+      <template #dropdown>
+        <el-dropdown-menu>
+          <el-dropdown-item command="zh-CN" :disabled="appStore.locale === 'zh-CN'">
+            {{ t('navbar.zhCN') }}
+          </el-dropdown-item>
+          <el-dropdown-item command="en-US" :disabled="appStore.locale === 'en-US'">
+            {{ t('navbar.enUS') }}
+          </el-dropdown-item>
+        </el-dropdown-menu>
+      </template>
+    </el-dropdown>
+
+    <el-tooltip :content="appStore.dark ? t('navbar.light') : t('navbar.dark')" placement="bottom">
       <el-icon class="navbar-icon" @click="appStore.toggleDark()">
         <Sunny v-if="appStore.dark" />
         <Moon v-else />
@@ -23,8 +40,8 @@
       </span>
       <template #dropdown>
         <el-dropdown-menu>
-          <el-dropdown-item command="profile">个人中心</el-dropdown-item>
-          <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+          <el-dropdown-item command="profile">{{ t('navbar.profile') }}</el-dropdown-item>
+          <el-dropdown-item command="logout" divided>{{ t('navbar.logout') }}</el-dropdown-item>
         </el-dropdown-menu>
       </template>
     </el-dropdown>
@@ -34,20 +51,28 @@
 <script setup lang="ts">
 import { useAppStore } from '@/store/app';
 import { useUserStore } from '@/store/user';
+import type { AppLocale } from '@/locales';
 import { ElMessageBox } from 'element-plus';
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import Breadcrumb from './Breadcrumb.vue';
 
 const appStore = useAppStore();
 const userStore = useUserStore();
 const router = useRouter();
+const { t } = useI18n();
 
 const nickname = computed(
-  () => userStore.profile?.user.nickname || userStore.profile?.user.username || '未登录'
+  () => userStore.profile?.user.nickname || userStore.profile?.user.username || t('navbar.notLoggedIn')
 );
 const avatar = computed(() => userStore.profile?.user.avatar || '');
 const initial = computed(() => nickname.value.charAt(0).toUpperCase());
+const localeShortLabel = computed(() => (appStore.locale === 'zh-CN' ? '中文' : 'EN'));
+
+function handleLocaleChange(locale: AppLocale): void {
+  appStore.setLocale(locale);
+}
 
 async function handleCommand(command: string): Promise<void> {
   if (command === 'profile') {
@@ -56,10 +81,10 @@ async function handleCommand(command: string): Promise<void> {
   }
   if (command === 'logout') {
     try {
-      await ElMessageBox.confirm('确定要退出登录吗？', '提示', {
+      await ElMessageBox.confirm(t('navbar.logoutConfirm'), t('common.tip'), {
         type: 'warning',
-        confirmButtonText: '退出',
-        cancelButtonText: '取消'
+        confirmButtonText: t('navbar.logoutConfirmButton'),
+        cancelButtonText: t('common.cancel')
       });
     } catch {
       return;

@@ -1,5 +1,6 @@
 import { BusinessCode, type ApiResponse } from '@admin/shared';
 import { clearTokens, getAccessToken, getRefreshToken, setTokens } from '@/utils/auth';
+import { translate } from '@/utils/i18n';
 import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
 import { ElMessage } from 'element-plus';
 
@@ -66,7 +67,7 @@ service.interceptors.response.use(
       return payload.data as unknown as typeof response;
     }
 
-    ElMessage.error(payload.message || '请求失败');
+    ElMessage.error(payload.message || translate('request.failed'));
     return Promise.reject(new Error(payload.message));
   },
   async (error) => {
@@ -101,13 +102,14 @@ service.interceptors.response.use(
         return service.request(config);
       }
 
-      ElMessage.error('登录状态已过期，请重新登录');
+      ElMessage.error(translate('request.sessionExpired'));
       redirectToLogin();
       return Promise.reject(error);
     }
 
     const message =
-      response?.data?.message || (status ? `请求失败（${status}）` : '网络异常，请确认后端服务已启动');
+      response?.data?.message ||
+      (status ? translate('request.failedWithStatus', { status }) : translate('request.networkError'));
     ElMessage.error(message);
     return Promise.reject(error);
   }

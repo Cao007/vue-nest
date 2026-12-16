@@ -1,30 +1,30 @@
 <template>
   <div class="page-card">
     <el-form class="search-form" inline @submit.prevent>
-      <el-form-item label="关键字">
+      <el-form-item :label="t('common.keyword')">
         <el-input
           v-model="query.keyword"
-          placeholder="名称 / 键名"
+          :placeholder="t('system.config.keywordPlaceholder')"
           clearable
           style="width: 220px"
           @keyup.enter="handleSearch"
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-        <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">{{ t('common.search') }}</el-button>
+        <el-button :icon="Refresh" @click="handleReset">{{ t('common.reset') }}</el-button>
       </el-form-item>
     </el-form>
 
     <div class="table-toolbar">
       <div class="table-toolbar__left">
         <el-button v-perms="'system:config:create'" type="primary" :icon="Plus" @click="openCreate">
-          新增参数
+          {{ t('system.config.create') }}
         </el-button>
       </div>
       <div class="table-toolbar__right">
         <TableColumnSetting :columns="columns" @toggle="setVisible" @move="move" @reset="reset" />
-        <el-tooltip content="刷新">
+        <el-tooltip :content="t('common.refresh')">
           <el-button :icon="Refresh" circle @click="loadData" />
         </el-tooltip>
       </div>
@@ -32,7 +32,9 @@
 
     <DataTable v-loading="loading" :columns="visibleColumns" :data="list" border stripe>
       <template #builtin="{ row }">
-        <el-tag v-if="row.builtin === 1" type="warning" size="small">内置</el-tag>
+        <el-tag v-if="row.builtin === 1" type="warning" size="small">
+          {{ t('system.config.builtin') }}
+        </el-tag>
         <span v-else class="text-muted">-</span>
       </template>
       <template #createdAt="{ row }">
@@ -45,7 +47,7 @@
           type="primary"
           @click="openEdit(row as SystemConfigItem)"
         >
-          编辑
+          {{ t('common.edit') }}
         </el-button>
         <el-button
           v-perms="'system:config:delete'"
@@ -54,7 +56,7 @@
           :disabled="row.builtin === 1"
           @click="handleDelete(row as SystemConfigItem)"
         >
-          删除
+          {{ t('common.delete') }}
         </el-button>
       </template>
     </DataTable>
@@ -68,23 +70,34 @@
 
     <!-- 新增 / 编辑 -->
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="560px" destroy-on-close>
-      <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
-        <el-form-item label="参数名称" prop="name">
-          <el-input v-model="form.name" placeholder="如：系统名称" />
+      <el-form ref="formRef" :model="form" :rules="formRules" label-width="120px">
+        <el-form-item :label="t('system.config.name')" prop="name">
+          <el-input v-model="form.name" :placeholder="t('system.config.namePlaceholder')" />
         </el-form-item>
-        <el-form-item label="参数键名" prop="configKey">
-          <el-input v-model="form.configKey" placeholder="如：sys.name" :disabled="!!editingId" />
+        <el-form-item :label="t('system.config.configKey')" prop="configKey">
+          <el-input
+            v-model="form.configKey"
+            :placeholder="t('system.config.configKeyPlaceholder')"
+            :disabled="!!editingId"
+          />
         </el-form-item>
-        <el-form-item label="参数键值" prop="configValue">
-          <el-input v-model="form.configValue" type="textarea" :rows="4" placeholder="参数值" />
+        <el-form-item :label="t('system.config.configValue')" prop="configValue">
+          <el-input
+            v-model="form.configValue"
+            type="textarea"
+            :rows="4"
+            :placeholder="t('system.config.configValuePlaceholder')"
+          />
         </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="选填" />
+        <el-form-item :label="t('common.remark')">
+          <el-input v-model="form.remark" type="textarea" :rows="2" :placeholder="t('common.optional')" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSubmit">确定</el-button>
+        <el-button @click="dialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleSubmit">
+          {{ t('common.confirm') }}
+        </el-button>
       </template>
     </el-dialog>
   </div>
@@ -100,24 +113,39 @@ import type { SystemConfigItem } from '@/api/types';
 import { formatDateTime } from '@/utils/format';
 import { Plus, Refresh, Search } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 
 defineOptions({ name: 'SystemConfigPage' });
 
+const { t } = useI18n();
+
 const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('system-config', [
-  { key: 'name', label: '参数名称', prop: 'name', minWidth: 140 },
-  { key: 'configKey', label: '参数键名', prop: 'configKey', minWidth: 180, showOverflowTooltip: true },
+  { key: 'name', labelKey: 'system.config.columns.name', prop: 'name', minWidth: 140 },
+  {
+    key: 'configKey',
+    labelKey: 'system.config.columns.configKey',
+    prop: 'configKey',
+    minWidth: 180,
+    showOverflowTooltip: true
+  },
   {
     key: 'configValue',
-    label: '参数键值',
+    labelKey: 'system.config.columns.configValue',
     prop: 'configValue',
     minWidth: 200,
     showOverflowTooltip: true
   },
-  { key: 'builtin', label: '内置', width: 90, align: 'center' },
-  { key: 'remark', label: '备注', prop: 'remark', minWidth: 160, showOverflowTooltip: true },
-  { key: 'createdAt', label: '创建时间', width: 170 },
-  { key: 'actions', label: '操作', width: 140, fixed: 'right' }
+  { key: 'builtin', labelKey: 'system.config.columns.builtin', width: 100, align: 'center' },
+  {
+    key: 'remark',
+    labelKey: 'system.config.columns.remark',
+    prop: 'remark',
+    minWidth: 160,
+    showOverflowTooltip: true
+  },
+  { key: 'createdAt', labelKey: 'system.config.columns.createdAt', width: 170 },
+  { key: 'actions', labelKey: 'system.config.columns.actions', width: 140, fixed: 'right' }
 ]);
 
 const loading = ref(false);
@@ -131,7 +159,6 @@ const query = reactive({
 });
 
 const dialogVisible = ref(false);
-const dialogTitle = ref('新增参数');
 const submitting = ref(false);
 const editingId = ref<number | null>(null);
 const formRef = ref<FormInstance>();
@@ -143,11 +170,15 @@ const form = reactive({
   remark: ''
 });
 
-const formRules: FormRules = {
-  name: [{ required: true, message: '请输入参数名称', trigger: 'blur' }],
-  configKey: [{ required: true, message: '请输入参数键名', trigger: 'blur' }],
-  configValue: [{ required: true, message: '请输入参数键值', trigger: 'blur' }]
-};
+const dialogTitle = computed(() =>
+  editingId.value ? t('system.config.editTitle', { name: form.name }) : t('system.config.createTitle')
+);
+
+const formRules = computed<FormRules>(() => ({
+  name: [{ required: true, message: t('system.config.nameRequired'), trigger: 'blur' }],
+  configKey: [{ required: true, message: t('system.config.configKeyRequired'), trigger: 'blur' }],
+  configValue: [{ required: true, message: t('system.config.configValueRequired'), trigger: 'blur' }]
+}));
 
 async function loadData(): Promise<void> {
   loading.value = true;
@@ -181,14 +212,12 @@ function resetForm(): void {
 
 function openCreate(): void {
   editingId.value = null;
-  dialogTitle.value = '新增参数';
   resetForm();
   dialogVisible.value = true;
 }
 
 function openEdit(row: SystemConfigItem): void {
   editingId.value = row.id;
-  dialogTitle.value = `编辑参数 - ${row.name}`;
   Object.assign(form, {
     name: row.name,
     configKey: row.configKey,
@@ -213,10 +242,10 @@ async function handleSubmit(): Promise<void> {
     };
     if (editingId.value) {
       await updateConfig(editingId.value, payload);
-      ElMessage.success('修改成功');
+      ElMessage.success(t('common.updateSuccess'));
     } else {
       await createConfig(payload);
-      ElMessage.success('新增成功');
+      ElMessage.success(t('common.createSuccess'));
     }
     dialogVisible.value = false;
     await loadData();
@@ -227,12 +256,16 @@ async function handleSubmit(): Promise<void> {
 
 async function handleDelete(row: SystemConfigItem): Promise<void> {
   try {
-    await ElMessageBox.confirm(`确定删除参数「${row.name}」吗？`, '提示', { type: 'warning' });
+    await ElMessageBox.confirm(t('system.config.deleteConfirm', { name: row.name }), t('common.tip'), {
+      type: 'warning',
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel')
+    });
   } catch {
     return;
   }
   await deleteConfig(row.id);
-  ElMessage.success('删除成功');
+  ElMessage.success(t('common.deleteSuccess'));
   await loadData();
 }
 

@@ -1,20 +1,33 @@
 <template>
   <div class="login-page">
     <section class="login-brand">
-      <h1 class="login-brand__title">通用中后台<br />全栈脚手架</h1>
-      <p class="login-brand__desc">
-        Vue3 + Element Plus + NestJS + MySQL + Redis，内置 RBAC
-        权限、字典、参数、操作日志、文件上传与定时任务， 开箱即可承载业务开发。
-      </p>
+      <h1 class="login-brand__title">{{ t('login.brandTitle1') }}<br />{{ t('login.brandTitle2') }}</h1>
+      <p class="login-brand__desc">{{ t('login.brandDesc') }}</p>
       <div class="login-brand__features">
-        <span v-for="feature in features" :key="feature" class="login-brand__feature">{{ feature }}</span>
+        <span v-for="feature in features" :key="feature" class="login-brand__feature">
+          {{ feature }}
+        </span>
       </div>
     </section>
 
     <section class="login-panel">
+      <el-dropdown class="login-locale" trigger="click" @command="handleLocaleChange">
+        <span class="login-locale__trigger">{{ localeLabel }}</span>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="zh-CN" :disabled="appStore.locale === 'zh-CN'">
+              {{ t('navbar.zhCN') }}
+            </el-dropdown-item>
+            <el-dropdown-item command="en-US" :disabled="appStore.locale === 'en-US'">
+              {{ t('navbar.enUS') }}
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+
       <div class="login-card">
-        <h2 class="login-card__title">欢迎回来</h2>
-        <p class="login-card__subtitle">请使用账号密码登录管理后台</p>
+        <h2 class="login-card__title">{{ t('login.welcome') }}</h2>
+        <p class="login-card__subtitle">{{ t('login.subtitle') }}</p>
 
         <el-form
           ref="formRef"
@@ -25,39 +38,48 @@
           @keyup.enter="handleSubmit"
         >
           <el-form-item prop="username">
-            <el-input v-model="form.username" placeholder="请输入账号" :prefix-icon="User" clearable />
+            <el-input
+              v-model="form.username"
+              :placeholder="t('login.usernamePlaceholder')"
+              :prefix-icon="User"
+              clearable
+            />
           </el-form-item>
           <el-form-item prop="password">
             <el-input
               v-model="form.password"
               type="password"
               show-password
-              placeholder="请输入密码"
+              :placeholder="t('login.passwordPlaceholder')"
               :prefix-icon="Lock"
             />
           </el-form-item>
           <el-form-item v-if="captcha.enabled" prop="captchaCode">
             <div class="login-captcha">
-              <el-input v-model="form.captchaCode" placeholder="请输入验证码" :prefix-icon="Key" />
+              <el-input
+                v-model="form.captchaCode"
+                :placeholder="t('login.captchaPlaceholder')"
+                :prefix-icon="Key"
+              />
               <img
                 v-if="captcha.img"
                 :src="captcha.img"
                 class="login-captcha__img"
-                title="点击刷新验证码"
-                alt="验证码"
+                :title="t('login.captchaRefresh')"
+                :alt="t('login.captchaAlt')"
                 @click="loadCaptcha"
               />
             </div>
           </el-form-item>
 
           <el-button class="login-submit" type="primary" :loading="loading" @click="handleSubmit">
-            登 录
+            {{ t('login.submit') }}
           </el-button>
         </el-form>
 
         <div class="login-tip">
-          默认账号：admin / Admin@123456（超级管理员）<br />
-          演示账号：demo / Demo@123456（仅首页与个人中心）
+          {{ t('login.tipLine1') }}<br />
+          {{ t('login.tipLine2') }}
         </div>
       </div>
     </section>
@@ -67,13 +89,27 @@
 <script setup lang="ts">
 import { getCaptcha } from '@/api/auth';
 import type { CaptchaResult } from '@/api/types';
+import type { AppLocale } from '@/locales';
+import { useAppStore } from '@/store/app';
 import { useUserStore } from '@/store/user';
 import { Key, Lock, User } from '@element-plus/icons-vue';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
-const features = ['RBAC 权限', '动态菜单', 'JWT 双 Token', '数据字典', '操作审计', '定时任务'];
+const appStore = useAppStore();
+const { t } = useI18n();
+
+const features = computed(() => [
+  t('login.featureRbac'),
+  t('login.featureMenu'),
+  t('login.featureToken'),
+  t('login.featureDict'),
+  t('login.featureAudit'),
+  t('login.featureJob')
+]);
+const localeLabel = computed(() => (appStore.locale === 'zh-CN' ? '简体中文' : 'English'));
 
 const router = useRouter();
 const route = useRoute();
@@ -89,11 +125,15 @@ const form = reactive({
   captchaCode: ''
 });
 
-const rules: FormRules = {
-  username: [{ required: true, message: '请输入账号', trigger: 'blur' }],
-  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
-  captchaCode: [{ required: true, message: '请输入验证码', trigger: 'blur' }]
-};
+const rules = computed<FormRules>(() => ({
+  username: [{ required: true, message: t('login.usernameRequired'), trigger: 'blur' }],
+  password: [{ required: true, message: t('login.passwordRequired'), trigger: 'blur' }],
+  captchaCode: [{ required: true, message: t('login.captchaRequired'), trigger: 'blur' }]
+}));
+
+function handleLocaleChange(locale: AppLocale): void {
+  appStore.setLocale(locale);
+}
 
 async function loadCaptcha(): Promise<void> {
   try {
@@ -118,7 +158,7 @@ async function handleSubmit(): Promise<void> {
       captchaId: captcha.enabled ? captcha.captchaId : undefined,
       captchaCode: captcha.enabled ? form.captchaCode : undefined
     });
-    ElMessage.success('登录成功');
+    ElMessage.success(t('login.loginSuccess'));
     const redirect = (route.query.redirect as string) || '/';
     await router.replace(redirect);
   } catch {
@@ -135,6 +175,27 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
+.login-panel {
+  position: relative;
+}
+
+.login-locale {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+
+  &__trigger {
+    font-size: 13px;
+    color: var(--el-text-color-regular);
+    cursor: pointer;
+    outline: none;
+
+    &:hover {
+      color: var(--el-color-primary);
+    }
+  }
+}
+
 .login-submit {
   width: 100%;
   margin-top: 4px;

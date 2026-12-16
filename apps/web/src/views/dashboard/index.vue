@@ -14,11 +14,11 @@
 
     <div class="page-card">
       <div class="table-toolbar">
-        <span class="page-title" style="margin: 0">登录趋势</span>
+        <span class="page-title" style="margin: 0">{{ t('dashboard.loginTrend') }}</span>
         <el-radio-group v-model="trendDays" size="small" @change="loadTrend">
-          <el-radio-button :value="7">近 7 天</el-radio-button>
-          <el-radio-button :value="14">近 14 天</el-radio-button>
-          <el-radio-button :value="30">近 30 天</el-radio-button>
+          <el-radio-button :value="7">{{ t('dashboard.days7') }}</el-radio-button>
+          <el-radio-button :value="14">{{ t('dashboard.days14') }}</el-radio-button>
+          <el-radio-button :value="30">{{ t('dashboard.days30') }}</el-radio-button>
         </el-radio-group>
       </div>
       <div ref="chartRef" class="chart"></div>
@@ -27,19 +27,19 @@
     <div class="dashboard-grid">
       <div class="page-card">
         <div class="table-toolbar">
-          <span class="page-title" style="margin: 0">最近登录</span>
+          <span class="page-title" style="margin: 0">{{ t('dashboard.recentLogins') }}</span>
         </div>
         <el-table v-loading="loading" :data="recentLogins" size="small">
-          <el-table-column prop="username" label="账号" min-width="100" />
+          <el-table-column prop="username" :label="t('dashboard.account')" min-width="100" />
           <el-table-column prop="ip" label="IP" min-width="120" />
-          <el-table-column label="状态" width="90">
+          <el-table-column :label="t('dashboard.status')" width="90">
             <template #default="{ row }">
               <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-                {{ row.status === 1 ? '成功' : '失败' }}
+                {{ row.status === 1 ? t('common.success') : t('common.failed') }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="时间" min-width="160">
+          <el-table-column :label="t('dashboard.time')" min-width="160">
             <template #default="{ row }">{{ formatDateTime(row.createdAt, 'MM-DD HH:mm:ss') }}</template>
           </el-table-column>
         </el-table>
@@ -47,7 +47,7 @@
 
       <div class="page-card">
         <div class="table-toolbar">
-          <span class="page-title" style="margin: 0">快捷入口</span>
+          <span class="page-title" style="margin: 0">{{ t('dashboard.quickEntry') }}</span>
         </div>
         <div class="quick-links">
           <el-button
@@ -60,12 +60,7 @@
             <span>{{ link.label }}</span>
           </el-button>
         </div>
-        <el-alert
-          class="quick-tip"
-          type="info"
-          :closable="false"
-          title="当前为通用脚手架，业务模块可按 system 模块的分层方式快速复制。"
-        />
+        <el-alert class="quick-tip" type="info" :closable="false" :title="t('dashboard.tip')" />
       </div>
     </div>
   </div>
@@ -77,11 +72,13 @@ import type { LoginLogItem, OverviewStats, TrendPoint } from '@/api/types';
 import { usePermissionStore } from '@/store/permission';
 import { formatDateTime } from '@/utils/format';
 import * as echarts from 'echarts';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
 const permissionStore = usePermissionStore();
+const { t, locale } = useI18n();
 
 const loading = ref(false);
 const overview = ref<OverviewStats>({
@@ -102,25 +99,25 @@ let chart: echarts.ECharts | null = null;
 
 const statCards = computed(() => [
   {
-    label: '用户总数',
+    label: t('dashboard.userCount'),
     value: overview.value.userCount,
     icon: 'User',
     color: 'linear-gradient(135deg,#4f8cff,#2563eb)'
   },
   {
-    label: '角色数量',
+    label: t('dashboard.roleCount'),
     value: overview.value.roleCount,
     icon: 'UserFilled',
     color: 'linear-gradient(135deg,#a78bfa,#7c3aed)'
   },
   {
-    label: '今日登录',
+    label: t('dashboard.todayLogin'),
     value: overview.value.todayLoginCount,
     icon: 'TrendCharts',
     color: 'linear-gradient(135deg,#34d399,#059669)'
   },
   {
-    label: '当前在线',
+    label: t('dashboard.onlineCount'),
     value: overview.value.onlineCount,
     icon: 'Connection',
     color: 'linear-gradient(135deg,#fbbf24,#f59e0b)'
@@ -128,15 +125,19 @@ const statCards = computed(() => [
 ]);
 
 const allLinks = [
-  { path: '/system/user', label: '用户管理', icon: 'User', permission: 'system:user:list' },
-  { path: '/system/role', label: '角色管理', icon: 'UserFilled', permission: 'system:role:list' },
-  { path: '/system/menu', label: '菜单管理', icon: 'Menu', permission: 'system:menu:list' },
-  { path: '/system/dict', label: '数据字典', icon: 'Collection', permission: 'system:dict:list' },
-  { path: '/system/job', label: '定时任务', icon: 'Timer', permission: 'system:job:list' },
-  { path: '/log/operation', label: '操作日志', icon: 'Tickets', permission: 'system:log:list' }
+  { path: '/system/user', labelKey: 'menu.systemUser', icon: 'User', permission: 'system:user:list' },
+  { path: '/system/role', labelKey: 'menu.systemRole', icon: 'UserFilled', permission: 'system:role:list' },
+  { path: '/system/menu', labelKey: 'menu.systemMenu', icon: 'Menu', permission: 'system:menu:list' },
+  { path: '/system/dict', labelKey: 'menu.systemDict', icon: 'Collection', permission: 'system:dict:list' },
+  { path: '/system/job', labelKey: 'menu.systemJob', icon: 'Timer', permission: 'system:job:list' },
+  { path: '/log/operation', labelKey: 'menu.logOperation', icon: 'Tickets', permission: 'system:log:list' }
 ];
 
-const quickLinks = computed(() => allLinks.filter((link) => permissionStore.hasPermission(link.permission)));
+const quickLinks = computed(() =>
+  allLinks
+    .filter((link) => permissionStore.hasPermission(link.permission))
+    .map((link) => ({ ...link, label: t(link.labelKey) }))
+);
 
 function renderChart(): void {
   if (!chartRef.value) return;
@@ -154,7 +155,7 @@ function renderChart(): void {
     yAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: 'rgba(140,150,170,0.18)' } } },
     series: [
       {
-        name: '登录次数',
+        name: t('dashboard.loginCount'),
         type: 'line',
         smooth: true,
         symbolSize: 6,
@@ -181,6 +182,11 @@ async function loadTrend(): Promise<void> {
 function resizeChart(): void {
   chart?.resize();
 }
+
+// 切换语言后刷新图表内的系列名称
+watch(locale, () => {
+  if (chart) renderChart();
+});
 
 onMounted(async () => {
   loading.value = true;

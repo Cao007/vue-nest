@@ -1,10 +1,26 @@
 <template>
-  <router-view />
+  <el-config-provider :locale="elementLocale">
+    <router-view />
+  </el-config-provider>
 </template>
 
 <script setup lang="ts">
 import { useAppStore } from '@/store/app';
+import { updateDocumentTitle } from '@/utils/i18n';
+import en from 'element-plus/es/locale/lang/en';
+import zhCn from 'element-plus/es/locale/lang/zh-cn';
+import { computed, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
-// 初始化主题（暗色模式）
-useAppStore();
+const appStore = useAppStore();
+const route = useRoute();
+
+// 初始化主题（暗色模式）与语言
+const elementLocale = computed(() => (appStore.locale === 'zh-CN' ? zhCn : en));
+
+// 切换语言时 Element Plus 由 ConfigProvider 自动更新，这里同步刷新标签页标题
+watch(
+  () => appStore.locale,
+  () => updateDocumentTitle(route)
+);
 </script>

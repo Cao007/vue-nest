@@ -1,18 +1,20 @@
 <template>
   <div class="error-page">
     <div class="error-code">403</div>
-    <p class="error-text">抱歉，你没有访问该页面的权限</p>
+    <p class="error-text">{{ t('error.forbiddenText') }}</p>
     <div class="error-actions">
-      <el-button type="primary" @click="router.replace('/')">返回首页</el-button>
-      <el-button @click="router.back()">返回上一页</el-button>
+      <el-button type="primary" @click="router.replace('/')">{{ t('error.backHome') }}</el-button>
+      <el-button @click="router.back()">{{ t('error.backPrev') }}</el-button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
+const { t } = useI18n();
 </script>
 
 <style scoped lang="scss">

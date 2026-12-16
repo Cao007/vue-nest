@@ -111,6 +111,19 @@ a {
   }
 }
 
+.navbar-locale {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  outline: none;
+
+  &__text {
+    font-size: 13px;
+    color: var(--el-text-color-regular);
+  }
+}
+
 .navbar-user {
   display: flex;
   align-items: center;

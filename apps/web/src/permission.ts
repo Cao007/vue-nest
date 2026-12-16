@@ -2,12 +2,11 @@ import { usePermissionStore } from '@/store/permission';
 import { useTagsViewStore } from '@/store/tags-view';
 import { useUserStore } from '@/store/user';
 import { getAccessToken } from '@/utils/auth';
+import { updateDocumentTitle } from '@/utils/i18n';
 import NProgress from 'nprogress';
 import type { Router } from 'vue-router';
 
 NProgress.configure({ showSpinner: false });
-
-const APP_TITLE = import.meta.env.VITE_APP_TITLE || '中后台管理系统';
 
 /**
  * 路由守卫：
@@ -19,7 +18,7 @@ export function setupRouterGuard(router: Router): void {
   router.beforeEach(async (to) => {
     NProgress.start();
 
-    document.title = to.meta?.title ? `${to.meta.title as string} - ${APP_TITLE}` : APP_TITLE;
+    updateDocumentTitle(to);
 
     const permissionStore = usePermissionStore();
     const userStore = useUserStore();

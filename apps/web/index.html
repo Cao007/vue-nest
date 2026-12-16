@@ -27,6 +27,20 @@
     <div id="app">
       <div id="app-loading">正在加载系统资源…</div>
     </div>
+    <script>
+      // 首屏渲染前按本地语言设置 html lang 与加载文案，避免语言闪烁
+      (function () {
+        var locale = localStorage.getItem('app_locale');
+        if (locale !== 'zh-CN' && locale !== 'en-US') {
+          locale = (navigator.language || '').toLowerCase().indexOf('zh') === 0 ? 'zh-CN' : 'en-US';
+        }
+        document.documentElement.lang = locale;
+        var loading = document.getElementById('app-loading');
+        if (loading) {
+          loading.textContent = locale === 'zh-CN' ? '正在加载系统资源…' : 'Loading resources…';
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

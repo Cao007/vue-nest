@@ -4,12 +4,12 @@
 
 ## 技术栈
 
-| 层   | 选型                                                                          |
-| ---- | ----------------------------------------------------------------------------- |
-| 前端 | Vue 3.5、Element Plus、Vite 7、Pinia、Vue Router、TypeScript、Axios、ECharts  |
-| 后端 | NestJS 11、TypeORM 0.3、MySQL 8、Redis 7、BullMQ、JWT（双 Token）             |
-| 存储 | 本地磁盘 / S3 兼容对象存储（RustFS、MinIO、阿里云 OSS），`@aws-sdk/client-s3` |
-| 工程 | pnpm workspace（monorepo）、Docker Compose、Swagger                           |
+| 层   | 选型                                                                                   |
+| ---- | -------------------------------------------------------------------------------------- |
+| 前端 | Vue 3.5、Element Plus、Vite 7、Pinia、Vue Router、vue-i18n、TypeScript、Axios、ECharts |
+| 后端 | NestJS 11、TypeORM 0.3、MySQL 8、Redis 7、BullMQ、JWT（双 Token）                      |
+| 存储 | 本地磁盘 / S3 兼容对象存储（RustFS、MinIO、阿里云 OSS），`@aws-sdk/client-s3`          |
+| 工程 | pnpm workspace（monorepo）、Docker Compose、Swagger                                    |
 
 ## 目录结构
 
@@ -31,6 +31,7 @@
 │           ├── components     # Pagination、DictTag 等通用组件
 │           ├── directives     # v-perms 按钮权限指令
 │           ├── layout         # 侧边栏/顶栏/多页签/内容区
+│           ├── locales        # i18n 语言包与菜单标题映射
 │           ├── router         # 静态路由 + 菜单驱动动态路由
 │           ├── store          # user/permission/app/dict/tagsView
 │           ├── styles         # 全局样式（index.scss + variables.scss）
@@ -129,6 +130,7 @@ cp apps/server/.env.example apps/server/.env   # 首次克隆必做，.env 不�
 - 后端菜单的 `component` 字段对应 `src/views` 下的相对路径（如 `system/user/index`），由 `import.meta.glob` 解析。
 - 请求统一走 `src/api/request.ts`：自动附加 Bearer token；401 时用 refreshToken 静默刷新并重放请求（并发请求共享一次刷新）；刷新失败跳转登录。
 - 统一响应解包：调用方直接拿到 `data`，失败由拦截器统一提示。
+- **国际化**：基于 `vue-i18n` 内置简体中文（`zh-CN`）与英文（`en-US`），语言偏好存入 `localStorage` 的 `app_locale`，首次访问按浏览器语言自动选择。顶栏与登录页可随时切换，切换后 Element Plus 组件、dayjs、页面标题、表格列标题、侧边栏/面包屑/页签菜单名同步生效；后端返回的菜单仍以中文 `name` 作为兜底，内置菜单通过 `src/locales/menu.ts` 的 `path → i18n key` 映射翻译。
 
 ### 统一响应与错误码
 
@@ -303,4 +305,4 @@ docker compose -f docker-compose.prod.yml exec server node dist/database/seed.js
 
 - 页面缓存：`AppMain.vue` 已预留 keep-alive 接入位置，菜单的 `keepAlive` 字段已持久化。
 - 数据权限：当前为菜单/按钮级 RBAC，如需部门数据范围，可在 `PermissionService` 中加入数据范围快照并在 Service 层拼接查询条件。
-- 多语言：菜单名、文案目前为中文，接入 i18n 后可由菜单的 `name` 字段改为 `i18nKey`。
+- 多语言：前端已接入 `vue-i18n`（`zh-CN` / `en-US`），新增语言包可实现更多语言；后端错误消息与动态菜单表 `name` 目前仍为中文，如需全链路多语言，可扩展后端返回 `i18nKey` 并按 `Accept-Language` 翻译提示消息。

@@ -38,6 +38,7 @@ pnpm smoke                # 7 组接口断言
 - 后端模块：`apps/server/src/modules/<name>/{entities,dto,service,controller,module}`，按 `user` 模块的分层复制。
 - 前端页面：`apps/web/src/views/<name>/index.vue` + `apps/web/src/api/<name>.ts`；路由由菜单的 `component` 字段驱动，不要手写路由表。
 - 跨端类型与错误码：`packages/shared/src/index.ts`。
+- 前端文案统一走 `vue-i18n`：新增文案需同时补充 `apps/web/src/locales/zh-CN.ts` 与 `en-US.ts`（键结构由类型约束），组件内用 `useI18n()` 的 `t()`，组件外用 `utils/i18n.ts` 的 `translate()`；表格列标题传 `labelKey`，内置菜单翻译在 `apps/web/src/locales/menu.ts` 维护 `path → key` 映射。
 
 ## 不要做
 

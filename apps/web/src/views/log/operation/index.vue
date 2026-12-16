@@ -1,44 +1,44 @@
 <template>
   <div class="page-card">
     <el-form class="search-form" inline @submit.prevent>
-      <el-form-item label="操作人">
+      <el-form-item :label="t('log.operation.operator')">
         <el-input
           v-model="query.username"
-          placeholder="用户账号"
+          :placeholder="t('log.operation.operatorPlaceholder')"
           clearable
           style="width: 160px"
           @keyup.enter="handleSearch"
         />
       </el-form-item>
-      <el-form-item label="请求路径">
+      <el-form-item :label="t('log.operation.path')">
         <el-input
           v-model="query.path"
-          placeholder="如：/system/users"
+          :placeholder="t('log.operation.pathPlaceholder')"
           clearable
           style="width: 180px"
           @keyup.enter="handleSearch"
         />
       </el-form-item>
-      <el-form-item label="状态">
-        <el-select v-model="query.status" placeholder="全部" clearable style="width: 120px">
-          <el-option label="成功" :value="1" />
-          <el-option label="失败" :value="0" />
+      <el-form-item :label="t('common.status')">
+        <el-select v-model="query.status" :placeholder="t('common.all')" clearable style="width: 120px">
+          <el-option :label="t('common.success')" :value="1" />
+          <el-option :label="t('common.failed')" :value="0" />
         </el-select>
       </el-form-item>
-      <el-form-item label="时间">
+      <el-form-item :label="t('log.operation.time')">
         <el-date-picker
           v-model="dateRange"
           type="datetimerange"
           value-format="YYYY-MM-DD HH:mm:ss"
-          range-separator="至"
-          start-placeholder="开始时间"
-          end-placeholder="结束时间"
-          style="width: 360px"
+          :range-separator="t('log.operation.rangeSeparator')"
+          :start-placeholder="t('log.operation.startPlaceholder')"
+          :end-placeholder="t('log.operation.endPlaceholder')"
+          style="width: 380px"
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-        <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">{{ t('common.search') }}</el-button>
+        <el-button :icon="Refresh" @click="handleReset">{{ t('common.reset') }}</el-button>
       </el-form-item>
     </el-form>
 
@@ -51,12 +51,12 @@
           :loading="clearing"
           @click="handleClear"
         >
-          清空日志
+          {{ t('log.operation.clear') }}
         </el-button>
       </div>
       <div class="table-toolbar__right">
         <TableColumnSetting :columns="columns" @toggle="setVisible" @move="move" @reset="reset" />
-        <el-tooltip content="刷新">
+        <el-tooltip :content="t('common.refresh')">
           <el-button :icon="Refresh" circle @click="loadData" />
         </el-tooltip>
       </div>
@@ -68,7 +68,7 @@
       </template>
       <template #status="{ row }">
         <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-          {{ row.status === 1 ? '成功' : '失败' }}
+          {{ row.status === 1 ? t('common.success') : t('common.failed') }}
         </el-tag>
       </template>
       <template #duration="{ row }">{{ row.duration }} ms</template>
@@ -76,7 +76,9 @@
         <span class="text-muted">{{ formatDateTime(row.createdAt) }}</span>
       </template>
       <template #actions="{ row }">
-        <el-button link type="primary" @click="openDetail(row as OperationLogItem)">详情</el-button>
+        <el-button link type="primary" @click="openDetail(row as OperationLogItem)">
+          {{ t('common.detail') }}
+        </el-button>
       </template>
     </DataTable>
 
@@ -88,40 +90,48 @@
     />
 
     <!-- 详情 -->
-    <el-dialog v-model="detailVisible" title="日志详情" width="760px" destroy-on-close>
+    <el-dialog v-model="detailVisible" :title="t('log.operation.detailTitle')" width="760px" destroy-on-close>
       <el-descriptions v-if="currentRow" :column="2" border>
         <el-descriptions-item label="ID">{{ currentRow.id }}</el-descriptions-item>
-        <el-descriptions-item label="操作人">
+        <el-descriptions-item :label="t('log.operation.operator')">
           {{ currentRow.username || '-' }}
         </el-descriptions-item>
-        <el-descriptions-item label="模块">{{ currentRow.module || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="操作">{{ currentRow.action || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="请求方法">
+        <el-descriptions-item :label="t('log.operation.module')">
+          {{ currentRow.module || '-' }}
+        </el-descriptions-item>
+        <el-descriptions-item :label="t('log.operation.action')">
+          {{ currentRow.action || '-' }}
+        </el-descriptions-item>
+        <el-descriptions-item :label="t('log.operation.method')">
           <el-tag :type="methodTag(currentRow.method)" size="small">{{ currentRow.method }}</el-tag>
         </el-descriptions-item>
-        <el-descriptions-item label="状态">
+        <el-descriptions-item :label="t('common.status')">
           <el-tag :type="currentRow.status === 1 ? 'success' : 'danger'" size="small">
-            {{ currentRow.status === 1 ? '成功' : '失败' }}
+            {{ currentRow.status === 1 ? t('common.success') : t('common.failed') }}
           </el-tag>
         </el-descriptions-item>
-        <el-descriptions-item label="请求路径">{{ currentRow.path || '-' }}</el-descriptions-item>
+        <el-descriptions-item :label="t('log.operation.path')">
+          {{ currentRow.path || '-' }}
+        </el-descriptions-item>
         <el-descriptions-item label="IP">{{ currentRow.ip || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="耗时">{{ currentRow.duration }} ms</el-descriptions-item>
-        <el-descriptions-item label="操作时间">
+        <el-descriptions-item :label="t('log.operation.duration')">
+          {{ currentRow.duration }} ms
+        </el-descriptions-item>
+        <el-descriptions-item :label="t('log.operation.operatedAt')">
           {{ formatDateTime(currentRow.createdAt) }}
         </el-descriptions-item>
         <el-descriptions-item label="User-Agent" :span="2">
           {{ currentRow.userAgent || '-' }}
         </el-descriptions-item>
-        <el-descriptions-item label="错误信息" :span="2">
+        <el-descriptions-item :label="t('log.operation.errorMsg')" :span="2">
           {{ currentRow.errorMsg || '-' }}
         </el-descriptions-item>
-        <el-descriptions-item label="请求参数" :span="2">
+        <el-descriptions-item :label="t('log.operation.params')" :span="2">
           <pre class="log-params">{{ formatParams(currentRow.params) }}</pre>
         </el-descriptions-item>
       </el-descriptions>
       <template #footer>
-        <el-button @click="detailVisible = false">关闭</el-button>
+        <el-button @click="detailVisible = false">{{ t('common.close') }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -138,22 +148,31 @@ import { formatDateTime } from '@/utils/format';
 import { Delete, Refresh, Search } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { onMounted, reactive, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 
 defineOptions({ name: 'LogOperationPage' });
 
 type TagType = 'primary' | 'success' | 'info' | 'warning' | 'danger';
 
+const { t } = useI18n();
+
 const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('log-operation', [
-  { key: 'module', label: '模块', prop: 'module', minWidth: 110 },
-  { key: 'action', label: '操作', prop: 'action', minWidth: 120 },
-  { key: 'username', label: '操作人', prop: 'username', minWidth: 110 },
-  { key: 'method', label: '请求方法', width: 100, align: 'center' },
-  { key: 'path', label: '请求路径', prop: 'path', minWidth: 180, showOverflowTooltip: true },
-  { key: 'ip', label: 'IP', prop: 'ip', width: 140 },
-  { key: 'status', label: '状态', width: 90, align: 'center' },
-  { key: 'duration', label: '耗时', width: 100, align: 'center' },
-  { key: 'createdAt', label: '操作时间', width: 170 },
-  { key: 'actions', label: '操作', width: 80, fixed: 'right' }
+  { key: 'module', labelKey: 'log.operation.columns.module', prop: 'module', minWidth: 110 },
+  { key: 'action', labelKey: 'log.operation.columns.action', prop: 'action', minWidth: 120 },
+  { key: 'username', labelKey: 'log.operation.columns.username', prop: 'username', minWidth: 110 },
+  { key: 'method', labelKey: 'log.operation.columns.method', width: 110, align: 'center' },
+  {
+    key: 'path',
+    labelKey: 'log.operation.columns.path',
+    prop: 'path',
+    minWidth: 180,
+    showOverflowTooltip: true
+  },
+  { key: 'ip', labelKey: 'log.operation.columns.ip', prop: 'ip', width: 140 },
+  { key: 'status', labelKey: 'log.operation.columns.status', width: 90, align: 'center' },
+  { key: 'duration', labelKey: 'log.operation.columns.duration', width: 110, align: 'center' },
+  { key: 'createdAt', labelKey: 'log.operation.columns.createdAt', width: 170 },
+  { key: 'actions', labelKey: 'log.operation.columns.actions', width: 100, fixed: 'right' }
 ]);
 
 const loading = ref(false);
@@ -235,14 +254,18 @@ function openDetail(row: OperationLogItem): void {
 
 async function handleClear(): Promise<void> {
   try {
-    await ElMessageBox.confirm('确定清空全部操作日志吗？该操作不可恢复。', '提示', { type: 'warning' });
+    await ElMessageBox.confirm(t('log.operation.clearConfirm'), t('common.tip'), {
+      type: 'warning',
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel')
+    });
   } catch {
     return;
   }
   clearing.value = true;
   try {
     const result = await clearOperationLogs();
-    ElMessage.success(`已清空 ${result.deleted} 条日志`);
+    ElMessage.success(t('log.operation.cleared', { count: result.deleted }));
     query.page = 1;
     await loadData();
   } finally {

@@ -1,36 +1,36 @@
 <template>
   <div class="page-card">
     <el-form class="search-form" inline @submit.prevent>
-      <el-form-item label="关键字">
+      <el-form-item :label="t('common.keyword')">
         <el-input
           v-model="query.keyword"
-          placeholder="名称 / 编码"
+          :placeholder="t('system.role.keywordPlaceholder')"
           clearable
           style="width: 220px"
           @keyup.enter="handleSearch"
         />
       </el-form-item>
-      <el-form-item label="状态">
-        <el-select v-model="query.status" placeholder="全部" clearable style="width: 140px">
-          <el-option label="启用" :value="1" />
-          <el-option label="禁用" :value="0" />
+      <el-form-item :label="t('common.status')">
+        <el-select v-model="query.status" :placeholder="t('common.all')" clearable style="width: 140px">
+          <el-option :label="t('common.enabled')" :value="1" />
+          <el-option :label="t('common.disabled')" :value="0" />
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-        <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">{{ t('common.search') }}</el-button>
+        <el-button :icon="Refresh" @click="handleReset">{{ t('common.reset') }}</el-button>
       </el-form-item>
     </el-form>
 
     <div class="table-toolbar">
       <div class="table-toolbar__left">
         <el-button v-perms="'system:role:create'" type="primary" :icon="Plus" @click="openCreate">
-          新增角色
+          {{ t('system.role.create') }}
         </el-button>
       </div>
       <div class="table-toolbar__right">
         <TableColumnSetting :columns="columns" @toggle="setVisible" @move="move" @reset="reset" />
-        <el-tooltip content="刷新">
+        <el-tooltip :content="t('common.refresh')">
           <el-button :icon="Refresh" circle @click="loadData" />
         </el-tooltip>
       </div>
@@ -52,7 +52,7 @@
       </template>
       <template #actions="{ row }">
         <el-button v-perms="'system:role:update'" link type="primary" @click="openEdit(row as RoleItem)">
-          编辑
+          {{ t('common.edit') }}
         </el-button>
         <el-button
           v-perms="'system:role:assign-menu'"
@@ -60,10 +60,10 @@
           type="primary"
           @click="openAssignMenu(row as RoleItem)"
         >
-          分配权限
+          {{ t('system.role.assignMenu') }}
         </el-button>
         <el-button v-perms="'system:role:delete'" link type="danger" @click="handleDelete(row as RoleItem)">
-          删除
+          {{ t('common.delete') }}
         </el-button>
       </template>
     </DataTable>
@@ -77,36 +77,42 @@
 
     <!-- 新增 / 编辑 -->
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="560px" destroy-on-close>
-      <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
-        <el-form-item label="角色名称" prop="name">
-          <el-input v-model="form.name" placeholder="如：运营人员" />
+      <el-form ref="formRef" :model="form" :rules="formRules" label-width="110px">
+        <el-form-item :label="t('system.role.name')" prop="name">
+          <el-input v-model="form.name" :placeholder="t('system.role.namePlaceholder')" />
         </el-form-item>
-        <el-form-item label="角色编码" prop="code">
-          <el-input v-model="form.code" placeholder="小写字母开头，如：operator" :disabled="!!editingId" />
+        <el-form-item :label="t('system.role.code')" prop="code">
+          <el-input
+            v-model="form.code"
+            :placeholder="t('system.role.codePlaceholder')"
+            :disabled="!!editingId"
+          />
         </el-form-item>
-        <el-form-item label="排序" prop="sort">
+        <el-form-item :label="t('common.sort')" prop="sort">
           <el-input-number v-model="form.sort" :min="0" :max="9999" controls-position="right" />
         </el-form-item>
-        <el-form-item label="状态">
+        <el-form-item :label="t('common.status')">
           <el-radio-group v-model="form.status">
-            <el-radio :value="1">启用</el-radio>
-            <el-radio :value="0">禁用</el-radio>
+            <el-radio :value="1">{{ t('common.enabled') }}</el-radio>
+            <el-radio :value="0">{{ t('common.disabled') }}</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="选填" />
+        <el-form-item :label="t('common.remark')">
+          <el-input v-model="form.remark" type="textarea" :rows="2" :placeholder="t('common.optional')" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSubmit">确定</el-button>
+        <el-button @click="dialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleSubmit">
+          {{ t('common.confirm') }}
+        </el-button>
       </template>
     </el-dialog>
 
     <!-- 分配权限 -->
     <el-drawer
       v-model="menuDrawerVisible"
-      :title="`分配权限 - ${currentRow?.name ?? ''}`"
+      :title="t('system.role.assignTitle', { name: currentRow?.name ?? '' })"
       size="420px"
       destroy-on-close
     >
@@ -118,10 +124,16 @@
         :props="treeProps"
         show-checkbox
         default-expand-all
-      />
+      >
+        <template #default="{ data }">
+          <span>{{ translateMenuTitle(data.path, data.name) }}</span>
+        </template>
+      </el-tree>
       <template #footer>
-        <el-button @click="menuDrawerVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleAssignMenu">保存</el-button>
+        <el-button @click="menuDrawerVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleAssignMenu">
+          {{ t('common.save') }}
+        </el-button>
       </template>
     </el-drawer>
   </div>
@@ -136,20 +148,30 @@ import { getMenuTree } from '@/api/menu';
 import { assignRoleMenus, createRole, deleteRole, getRoleMenuIds, listRoles, updateRole } from '@/api/role';
 import type { MenuItem, RoleItem } from '@/api/types';
 import { formatDateTime } from '@/utils/format';
+import { translateMenuTitle } from '@/utils/i18n';
 import { Plus, Refresh, Search } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type TreeInstance } from 'element-plus';
-import { nextTick, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 
 defineOptions({ name: 'SystemRolePage' });
 
+const { t } = useI18n();
+
 const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('system-role', [
-  { key: 'name', label: '角色名称', prop: 'name', minWidth: 140 },
-  { key: 'code', label: '角色编码', prop: 'code', minWidth: 140 },
-  { key: 'sort', label: '排序', prop: 'sort', width: 80, align: 'center' },
-  { key: 'status', label: '状态', width: 90 },
-  { key: 'remark', label: '备注', prop: 'remark', minWidth: 180, showOverflowTooltip: true },
-  { key: 'createdAt', label: '创建时间', width: 170 },
-  { key: 'actions', label: '操作', width: 240, fixed: 'right' }
+  { key: 'name', labelKey: 'system.role.columns.name', prop: 'name', minWidth: 140 },
+  { key: 'code', labelKey: 'system.role.columns.code', prop: 'code', minWidth: 140 },
+  { key: 'sort', labelKey: 'system.role.columns.sort', prop: 'sort', width: 80, align: 'center' },
+  { key: 'status', labelKey: 'system.role.columns.status', width: 90 },
+  {
+    key: 'remark',
+    labelKey: 'system.role.columns.remark',
+    prop: 'remark',
+    minWidth: 180,
+    showOverflowTooltip: true
+  },
+  { key: 'createdAt', labelKey: 'system.role.columns.createdAt', width: 170 },
+  { key: 'actions', labelKey: 'system.role.columns.actions', width: 240, fixed: 'right' }
 ]);
 
 const loading = ref(false);
@@ -164,7 +186,6 @@ const query = reactive({
 });
 
 const dialogVisible = ref(false);
-const dialogTitle = ref('新增角色');
 const submitting = ref(false);
 const editingId = ref<number | null>(null);
 const formRef = ref<FormInstance>();
@@ -177,20 +198,24 @@ const form = reactive({
   remark: ''
 });
 
-const formRules: FormRules = {
+const dialogTitle = computed(() =>
+  editingId.value ? t('system.role.editTitle', { name: form.name }) : t('system.role.createTitle')
+);
+
+const formRules = computed<FormRules>(() => ({
   name: [
-    { required: true, message: '请输入角色名称', trigger: 'blur' },
-    { min: 2, max: 32, message: '名称长度为 2-32 位', trigger: 'blur' }
+    { required: true, message: t('system.role.nameRequired'), trigger: 'blur' },
+    { min: 2, max: 32, message: t('system.role.nameLength'), trigger: 'blur' }
   ],
   code: [
-    { required: true, message: '请输入角色编码', trigger: 'blur' },
+    { required: true, message: t('system.role.codeRequired'), trigger: 'blur' },
     {
       pattern: /^[a-z][a-z0-9_]{1,63}$/,
-      message: '小写字母开头，可包含小写字母、数字、下划线，长度 2-64 位',
+      message: t('system.role.codePattern'),
       trigger: 'blur'
     }
   ]
-};
+}));
 
 const menuDrawerVisible = ref(false);
 const menuLoading = ref(false);
@@ -233,14 +258,12 @@ function resetForm(): void {
 
 function openCreate(): void {
   editingId.value = null;
-  dialogTitle.value = '新增角色';
   resetForm();
   dialogVisible.value = true;
 }
 
 function openEdit(row: RoleItem): void {
   editingId.value = row.id;
-  dialogTitle.value = `编辑角色 - ${row.name}`;
   Object.assign(form, {
     name: row.name,
     code: row.code,
@@ -267,10 +290,10 @@ async function handleSubmit(): Promise<void> {
     };
     if (editingId.value) {
       await updateRole(editingId.value, payload);
-      ElMessage.success('修改成功');
+      ElMessage.success(t('common.updateSuccess'));
     } else {
       await createRole(payload);
-      ElMessage.success('新增成功');
+      ElMessage.success(t('common.createSuccess'));
     }
     dialogVisible.value = false;
     await loadData();
@@ -282,7 +305,7 @@ async function handleSubmit(): Promise<void> {
 async function handleStatusChange(row: RoleItem): Promise<void> {
   try {
     await updateRole(row.id, { name: row.name, code: row.code, status: row.status });
-    ElMessage.success(row.status === 1 ? '已启用' : '已禁用');
+    ElMessage.success(row.status === 1 ? t('common.statusEnabled') : t('common.statusDisabled'));
   } catch {
     row.status = row.status === 1 ? 0 : 1;
   }
@@ -313,7 +336,7 @@ async function handleAssignMenu(): Promise<void> {
   submitting.value = true;
   try {
     await assignRoleMenus(currentRow.value.id, menuIds);
-    ElMessage.success('权限分配成功');
+    ElMessage.success(t('system.role.assigned'));
     menuDrawerVisible.value = false;
   } finally {
     submitting.value = false;
@@ -322,12 +345,16 @@ async function handleAssignMenu(): Promise<void> {
 
 async function handleDelete(row: RoleItem): Promise<void> {
   try {
-    await ElMessageBox.confirm(`确定删除角色「${row.name}」吗？`, '提示', { type: 'warning' });
+    await ElMessageBox.confirm(t('system.role.deleteConfirm', { name: row.name }), t('common.tip'), {
+      type: 'warning',
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel')
+    });
   } catch {
     return;
   }
   await deleteRole(row.id);
-  ElMessage.success('删除成功');
+  ElMessage.success(t('common.deleteSuccess'));
   await loadData();
 }
 

@@ -11,7 +11,7 @@
           @click="router.push(tag.path)"
           @close="closeTag(tag.path)"
         >
-          {{ tag.title }}
+          {{ translateMenuTitle(tag.path, tag.title) }}
         </el-tag>
       </div>
     </el-scrollbar>
@@ -20,6 +20,7 @@
 
 <script setup lang="ts">
 import { useTagsViewStore } from '@/store/tags-view';
+import { translateMenuTitle } from '@/utils/i18n';
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 

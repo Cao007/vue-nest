@@ -1,36 +1,36 @@
 <template>
   <div class="page-card">
     <el-form class="search-form" inline @submit.prevent>
-      <el-form-item label="关键字">
+      <el-form-item :label="t('common.keyword')">
         <el-input
           v-model="query.keyword"
-          placeholder="账号 / 昵称 / 手机号"
+          :placeholder="t('system.user.keywordPlaceholder')"
           clearable
           style="width: 220px"
           @keyup.enter="handleSearch"
         />
       </el-form-item>
-      <el-form-item label="状态">
-        <el-select v-model="query.status" placeholder="全部" clearable style="width: 140px">
-          <el-option label="启用" :value="1" />
-          <el-option label="禁用" :value="0" />
+      <el-form-item :label="t('common.status')">
+        <el-select v-model="query.status" :placeholder="t('common.all')" clearable style="width: 140px">
+          <el-option :label="t('common.enabled')" :value="1" />
+          <el-option :label="t('common.disabled')" :value="0" />
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-        <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">{{ t('common.search') }}</el-button>
+        <el-button :icon="Refresh" @click="handleReset">{{ t('common.reset') }}</el-button>
       </el-form-item>
     </el-form>
 
     <div class="table-toolbar">
       <div class="table-toolbar__left">
         <el-button v-perms="'system:user:create'" type="primary" :icon="Plus" @click="openCreate">
-          新增用户
+          {{ t('system.user.create') }}
         </el-button>
       </div>
       <div class="table-toolbar__right">
         <TableColumnSetting :columns="columns" @toggle="setVisible" @move="move" @reset="reset" />
-        <el-tooltip content="刷新">
+        <el-tooltip :content="t('common.refresh')">
           <el-button :icon="Refresh" circle @click="loadData" />
         </el-tooltip>
       </div>
@@ -41,7 +41,7 @@
         <el-tag v-for="role in row.roles" :key="role.id" size="small" class="role-tag">
           {{ role.name }}
         </el-tag>
-        <span v-if="!row.roles?.length" class="text-muted">未分配</span>
+        <span v-if="!row.roles?.length" class="text-muted">{{ t('system.user.unassigned') }}</span>
       </template>
       <template #status="{ row }">
         <!-- el-table 会用空 row 预渲染列插槽，此处跳过，避免开关拿到 undefined 报错 -->
@@ -59,7 +59,7 @@
       </template>
       <template #actions="{ row }">
         <el-button v-perms="'system:user:update'" link type="primary" @click="openEdit(row as UserItem)">
-          编辑
+          {{ t('common.edit') }}
         </el-button>
         <el-button
           v-perms="'system:user:assign-role'"
@@ -67,7 +67,7 @@
           type="primary"
           @click="openAssignRoles(row as UserItem)"
         >
-          分配角色
+          {{ t('system.user.assignRoles') }}
         </el-button>
         <el-button
           v-perms="'system:user:reset-password'"
@@ -75,7 +75,7 @@
           type="warning"
           @click="openResetPassword(row as UserItem)"
         >
-          重置密码
+          {{ t('system.user.resetPassword') }}
         </el-button>
         <el-button
           v-perms="'system:user:delete'"
@@ -84,7 +84,7 @@
           :disabled="row.username === 'admin' || row.id === userStore.profile?.user.id"
           @click="handleDelete(row as UserItem)"
         >
-          删除
+          {{ t('common.delete') }}
         </el-button>
       </template>
     </DataTable>
@@ -98,74 +98,104 @@
 
     <!-- 新增 / 编辑 -->
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="560px" destroy-on-close>
-      <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
-        <el-form-item label="账号" prop="username">
-          <el-input v-model="form.username" placeholder="登录账号" :disabled="!!editingId" />
+      <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
+        <el-form-item :label="t('system.user.username')" prop="username">
+          <el-input
+            v-model="form.username"
+            :placeholder="t('system.user.usernamePlaceholder')"
+            :disabled="!!editingId"
+          />
         </el-form-item>
-        <el-form-item v-if="!editingId" label="密码" prop="password">
-          <el-input v-model="form.password" type="password" show-password placeholder="至少 6 位" />
+        <el-form-item v-if="!editingId" :label="t('system.user.password')" prop="password">
+          <el-input
+            v-model="form.password"
+            type="password"
+            show-password
+            :placeholder="t('system.user.passwordPlaceholder')"
+          />
         </el-form-item>
-        <el-form-item label="昵称" prop="nickname">
-          <el-input v-model="form.nickname" placeholder="展示名称" />
+        <el-form-item :label="t('system.user.nickname')" prop="nickname">
+          <el-input v-model="form.nickname" :placeholder="t('system.user.nicknamePlaceholder')" />
         </el-form-item>
-        <el-form-item label="角色" prop="roleIds">
-          <el-select v-model="form.roleIds" multiple placeholder="请选择角色" style="width: 100%">
+        <el-form-item :label="t('system.user.roles')" prop="roleIds">
+          <el-select
+            v-model="form.roleIds"
+            multiple
+            :placeholder="t('system.user.rolesPlaceholder')"
+            style="width: 100%"
+          >
             <el-option v-for="role in roleOptions" :key="role.id" :label="role.name" :value="role.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="邮箱" prop="email">
-          <el-input v-model="form.email" placeholder="选填" />
+        <el-form-item :label="t('profile.email')" prop="email">
+          <el-input v-model="form.email" :placeholder="t('common.optional')" />
         </el-form-item>
-        <el-form-item label="手机号" prop="phone">
-          <el-input v-model="form.phone" placeholder="选填" />
+        <el-form-item :label="t('profile.phone')" prop="phone">
+          <el-input v-model="form.phone" :placeholder="t('common.optional')" />
         </el-form-item>
-        <el-form-item label="状态">
+        <el-form-item :label="t('common.status')">
           <el-radio-group v-model="form.status">
-            <el-radio :value="1">启用</el-radio>
-            <el-radio :value="0">禁用</el-radio>
+            <el-radio :value="1">{{ t('common.enabled') }}</el-radio>
+            <el-radio :value="0">{{ t('common.disabled') }}</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="选填" />
+        <el-form-item :label="t('common.remark')">
+          <el-input v-model="form.remark" type="textarea" :rows="2" :placeholder="t('common.optional')" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSubmit">确定</el-button>
+        <el-button @click="dialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleSubmit">
+          {{ t('common.confirm') }}
+        </el-button>
       </template>
     </el-dialog>
 
     <!-- 分配角色 -->
-    <el-dialog v-model="roleDialogVisible" title="分配角色" width="460px">
-      <el-form label-width="80px">
-        <el-form-item label="用户">
+    <el-dialog v-model="roleDialogVisible" :title="t('system.user.assignTitle')" width="460px">
+      <el-form label-width="90px">
+        <el-form-item :label="t('system.user.user')">
           <span>{{ currentRow?.username }}</span>
         </el-form-item>
-        <el-form-item label="角色">
-          <el-select v-model="roleForm.roleIds" multiple placeholder="请选择角色" style="width: 100%">
+        <el-form-item :label="t('system.user.roles')">
+          <el-select
+            v-model="roleForm.roleIds"
+            multiple
+            :placeholder="t('system.user.rolesPlaceholder')"
+            style="width: 100%"
+          >
             <el-option v-for="role in roleOptions" :key="role.id" :label="role.name" :value="role.id" />
           </el-select>
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="roleDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleAssignRoles">确定</el-button>
+        <el-button @click="roleDialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleAssignRoles">
+          {{ t('common.confirm') }}
+        </el-button>
       </template>
     </el-dialog>
 
     <!-- 重置密码 -->
-    <el-dialog v-model="passwordDialogVisible" title="重置密码" width="420px">
-      <el-form ref="passwordFormRef" :model="passwordForm" :rules="passwordRules" label-width="80px">
-        <el-form-item label="账号">
+    <el-dialog v-model="passwordDialogVisible" :title="t('system.user.resetTitle')" width="420px">
+      <el-form ref="passwordFormRef" :model="passwordForm" :rules="passwordRules" label-width="100px">
+        <el-form-item :label="t('system.user.username')">
           <span>{{ currentRow?.username }}</span>
         </el-form-item>
-        <el-form-item label="新密码" prop="password">
-          <el-input v-model="passwordForm.password" type="password" show-password placeholder="至少 6 位" />
+        <el-form-item :label="t('system.user.newPassword')" prop="password">
+          <el-input
+            v-model="passwordForm.password"
+            type="password"
+            show-password
+            :placeholder="t('system.user.passwordPlaceholder')"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="passwordDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleResetPassword">确定</el-button>
+        <el-button @click="passwordDialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleResetPassword">
+          {{ t('common.confirm') }}
+        </el-button>
       </template>
     </el-dialog>
   </div>
@@ -190,21 +220,29 @@ import { useUserStore } from '@/store/user';
 import { formatDateTime } from '@/utils/format';
 import { Plus, Refresh, Search } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 
 defineOptions({ name: 'SystemUserPage' });
 
+const { t } = useI18n();
 const userStore = useUserStore();
 
 const { columns, visibleColumns, setVisible, move, reset } = useTableColumns('system-user', [
   { key: 'id', label: 'ID', prop: 'id', width: 70 },
-  { key: 'username', label: '账号', prop: 'username', minWidth: 120 },
-  { key: 'nickname', label: '昵称', prop: 'nickname', minWidth: 120 },
-  { key: 'roles', label: '角色', minWidth: 160 },
-  { key: 'email', label: '邮箱', prop: 'email', minWidth: 180, showOverflowTooltip: true },
-  { key: 'status', label: '状态', width: 90 },
-  { key: 'lastLoginAt', label: '最近登录', width: 170 },
-  { key: 'actions', label: '操作', width: 300, fixed: 'right' }
+  { key: 'username', labelKey: 'system.user.columns.username', prop: 'username', minWidth: 120 },
+  { key: 'nickname', labelKey: 'system.user.columns.nickname', prop: 'nickname', minWidth: 120 },
+  { key: 'roles', labelKey: 'system.user.columns.roles', minWidth: 160 },
+  {
+    key: 'email',
+    labelKey: 'system.user.columns.email',
+    prop: 'email',
+    minWidth: 180,
+    showOverflowTooltip: true
+  },
+  { key: 'status', labelKey: 'system.user.columns.status', width: 90 },
+  { key: 'lastLoginAt', labelKey: 'system.user.columns.lastLoginAt', width: 170 },
+  { key: 'actions', labelKey: 'system.user.columns.actions', width: 300, fixed: 'right' }
 ]);
 
 const loading = ref(false);
@@ -220,7 +258,6 @@ const query = reactive({
 });
 
 const dialogVisible = ref(false);
-const dialogTitle = ref('新增用户');
 const submitting = ref(false);
 const editingId = ref<number | null>(null);
 const formRef = ref<FormInstance>();
@@ -236,17 +273,21 @@ const form = reactive({
   roleIds: [] as number[]
 });
 
-const formRules: FormRules = {
+const dialogTitle = computed(() =>
+  editingId.value ? t('system.user.editTitle', { name: form.username }) : t('system.user.createTitle')
+);
+
+const formRules = computed<FormRules>(() => ({
   username: [
-    { required: true, message: '请输入账号', trigger: 'blur' },
-    { min: 2, max: 32, message: '账号长度为 2-32 位', trigger: 'blur' }
+    { required: true, message: t('system.user.usernameRequired'), trigger: 'blur' },
+    { min: 2, max: 32, message: t('system.user.usernameLength'), trigger: 'blur' }
   ],
   password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 6, max: 64, message: '密码长度为 6-64 位', trigger: 'blur' }
+    { required: true, message: t('system.user.passwordRequired'), trigger: 'blur' },
+    { min: 6, max: 64, message: t('system.user.passwordLength'), trigger: 'blur' }
   ],
-  email: [{ type: 'email', message: '邮箱格式不正确', trigger: 'blur' }]
-};
+  email: [{ type: 'email', message: t('system.user.emailInvalid'), trigger: 'blur' }]
+}));
 
 const currentRow = ref<UserItem | null>(null);
 const roleDialogVisible = ref(false);
@@ -255,12 +296,12 @@ const roleForm = reactive({ roleIds: [] as number[] });
 const passwordDialogVisible = ref(false);
 const passwordFormRef = ref<FormInstance>();
 const passwordForm = reactive({ password: '' });
-const passwordRules: FormRules = {
+const passwordRules = computed<FormRules>(() => ({
   password: [
-    { required: true, message: '请输入新密码', trigger: 'blur' },
-    { min: 6, max: 64, message: '密码长度为 6-64 位', trigger: 'blur' }
+    { required: true, message: t('system.user.newPasswordRequired'), trigger: 'blur' },
+    { min: 6, max: 64, message: t('system.user.passwordLength'), trigger: 'blur' }
   ]
-};
+}));
 
 async function loadData(): Promise<void> {
   loading.value = true;
@@ -309,14 +350,12 @@ function resetForm(): void {
 
 function openCreate(): void {
   editingId.value = null;
-  dialogTitle.value = '新增用户';
   resetForm();
   dialogVisible.value = true;
 }
 
 function openEdit(row: UserItem): void {
   editingId.value = row.id;
-  dialogTitle.value = `编辑用户 - ${row.username}`;
   Object.assign(form, {
     username: row.username,
     password: '',
@@ -347,7 +386,7 @@ async function handleSubmit(): Promise<void> {
         remark: form.remark,
         roleIds: form.roleIds
       });
-      ElMessage.success('修改成功');
+      ElMessage.success(t('common.updateSuccess'));
     } else {
       await createUser({
         username: form.username,
@@ -359,7 +398,7 @@ async function handleSubmit(): Promise<void> {
         remark: form.remark,
         roleIds: form.roleIds
       });
-      ElMessage.success('新增成功');
+      ElMessage.success(t('common.createSuccess'));
     }
     dialogVisible.value = false;
     await loadData();
@@ -371,7 +410,7 @@ async function handleSubmit(): Promise<void> {
 async function handleStatusChange(row: UserItem): Promise<void> {
   try {
     await updateUser(row.id, { status: row.status });
-    ElMessage.success(row.status === 1 ? '已启用' : '已禁用');
+    ElMessage.success(row.status === 1 ? t('common.statusEnabled') : t('common.statusDisabled'));
   } catch {
     row.status = row.status === 1 ? 0 : 1;
   }
@@ -388,7 +427,7 @@ async function handleAssignRoles(): Promise<void> {
   submitting.value = true;
   try {
     await assignUserRoles(currentRow.value.id, roleForm.roleIds);
-    ElMessage.success('角色分配成功');
+    ElMessage.success(t('system.user.roleAssigned'));
     roleDialogVisible.value = false;
     await loadData();
   } finally {
@@ -410,7 +449,7 @@ async function handleResetPassword(): Promise<void> {
   submitting.value = true;
   try {
     await resetUserPassword(currentRow.value.id, passwordForm.password);
-    ElMessage.success('密码已重置，该用户需要重新登录');
+    ElMessage.success(t('system.user.passwordReset'));
     passwordDialogVisible.value = false;
   } finally {
     submitting.value = false;
@@ -419,12 +458,16 @@ async function handleResetPassword(): Promise<void> {
 
 async function handleDelete(row: UserItem): Promise<void> {
   try {
-    await ElMessageBox.confirm(`确定删除用户「${row.username}」吗？`, '提示', { type: 'warning' });
+    await ElMessageBox.confirm(t('system.user.deleteConfirm', { name: row.username }), t('common.tip'), {
+      type: 'warning',
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel')
+    });
   } catch {
     return;
   }
   await deleteUser(row.id);
-  ElMessage.success('删除成功');
+  ElMessage.success(t('common.deleteSuccess'));
   await loadData();
 }
 

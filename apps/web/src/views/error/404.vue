@@ -1,17 +1,19 @@
 <template>
   <div class="error-page">
     <div class="error-code">404</div>
-    <p class="error-text">页面不存在，可能已被移除或地址有误</p>
+    <p class="error-text">{{ t('error.notFoundText') }}</p>
     <div class="error-actions">
-      <el-button type="primary" @click="router.replace('/')">返回首页</el-button>
+      <el-button type="primary" @click="router.replace('/')">{{ t('error.backHome') }}</el-button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
+const { t } = useI18n();
 </script>
 
 <style scoped lang="scss">

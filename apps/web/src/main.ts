@@ -1,6 +1,7 @@
 import { createApp } from 'vue';
 import { createPinia } from 'pinia';
 import ElementPlus from 'element-plus';
+import en from 'element-plus/es/locale/lang/en';
 import zhCn from 'element-plus/es/locale/lang/zh-cn';
 import * as ElementPlusIconsVue from '@element-plus/icons-vue';
 
@@ -13,6 +14,7 @@ import App from './App.vue';
 import router from './router';
 import { setupRouterGuard } from './permission';
 import { setupDirectives } from './directives';
+import i18n from './locales';
 
 const app = createApp(App);
 
@@ -22,8 +24,9 @@ Object.entries(ElementPlusIconsVue).forEach(([key, component]) => {
 });
 
 app.use(createPinia());
+app.use(i18n);
 app.use(router);
-app.use(ElementPlus, { locale: zhCn });
+app.use(ElementPlus, { locale: i18n.global.locale.value === 'zh-CN' ? zhCn : en });
 
 setupDirectives(app);
 setupRouterGuard(router);
