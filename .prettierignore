@@ -10,6 +10,9 @@ logs/
 *.log
 *.tsbuildinfo
 
+# 生成产物（由 pnpm openapi:export 从 Swagger 生成，保持原样便于与 Apifox 对比）
+docs/openapi.json
+
 # 环境变量与系统文件
 .env
 .env.*

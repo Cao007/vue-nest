@@ -1,0 +1,2525 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/auth/captcha": {
+      "get": {
+        "operationId": "AuthController_getCaptcha",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "获取图形验证码",
+        "tags": [
+          "认证中心"
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "账号密码登录",
+        "tags": [
+          "认证中心"
+        ]
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "operationId": "AuthController_refresh",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshTokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "刷新访问令牌",
+        "tags": [
+          "认证中心"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "退出登录",
+        "tags": [
+          "认证中心"
+        ]
+      }
+    },
+    "/api/auth/profile": {
+      "get": {
+        "operationId": "AuthController_profile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "获取当前登录用户信息、权限与菜单",
+        "tags": [
+          "认证中心"
+        ]
+      }
+    },
+    "/api/auth/password": {
+      "put": {
+        "operationId": "AuthController_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "修改当前用户密码",
+        "tags": [
+          "认证中心"
+        ]
+      }
+    },
+    "/api/system/logs/operations": {
+      "get": {
+        "operationId": "LogController_listOperations",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "default": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "username",
+            "required": false,
+            "in": "query",
+            "description": "操作人账号，模糊匹配",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "required": false,
+            "in": "query",
+            "description": "请求路径，模糊匹配",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "状态：1 成功 0 失败",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "startTime",
+            "required": false,
+            "in": "query",
+            "description": "开始时间，格式 YYYY-MM-DD HH:mm:ss",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "endTime",
+            "required": false,
+            "in": "query",
+            "description": "结束时间，格式 YYYY-MM-DD HH:mm:ss",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "分页查询操作日志",
+        "tags": [
+          "系统日志"
+        ]
+      },
+      "delete": {
+        "operationId": "LogController_clearOperations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "清空操作日志",
+        "tags": [
+          "系统日志"
+        ]
+      }
+    },
+    "/api/system/logs/logins": {
+      "get": {
+        "operationId": "LogController_listLogins",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "default": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "username",
+            "required": false,
+            "in": "query",
+            "description": "登录账号，模糊匹配",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "状态：1 成功 0 失败",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "startTime",
+            "required": false,
+            "in": "query",
+            "description": "开始时间",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "endTime",
+            "required": false,
+            "in": "query",
+            "description": "结束时间",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "分页查询登录日志",
+        "tags": [
+          "系统日志"
+        ]
+      },
+      "delete": {
+        "operationId": "LogController_clearLogins",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "清空登录日志",
+        "tags": [
+          "系统日志"
+        ]
+      }
+    },
+    "/api/system/users": {
+      "get": {
+        "operationId": "UserController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "default": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "账号/昵称/手机号模糊搜索",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "状态：1 启用 0 禁用",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "分页查询用户列表",
+        "tags": [
+          "系统-用户管理"
+        ]
+      },
+      "post": {
+        "operationId": "UserController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "新增用户",
+        "tags": [
+          "系统-用户管理"
+        ]
+      }
+    },
+    "/api/system/users/{id}": {
+      "get": {
+        "operationId": "UserController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "查询用户详情",
+        "tags": [
+          "系统-用户管理"
+        ]
+      },
+      "put": {
+        "operationId": "UserController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "修改用户",
+        "tags": [
+          "系统-用户管理"
+        ]
+      },
+      "delete": {
+        "operationId": "UserController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除用户",
+        "tags": [
+          "系统-用户管理"
+        ]
+      }
+    },
+    "/api/system/users/{id}/password": {
+      "put": {
+        "operationId": "UserController_resetPassword",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "重置用户密码",
+        "tags": [
+          "系统-用户管理"
+        ]
+      }
+    },
+    "/api/system/users/{id}/roles": {
+      "put": {
+        "operationId": "UserController_assignRoles",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRolesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "分配用户角色",
+        "tags": [
+          "系统-用户管理"
+        ]
+      }
+    },
+    "/api/system/roles": {
+      "get": {
+        "operationId": "RoleController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "default": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "角色名称/编码模糊搜索",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "状态：1 启用 0 禁用",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "分页查询角色",
+        "tags": [
+          "系统-角色管理"
+        ]
+      },
+      "post": {
+        "operationId": "RoleController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "新增角色",
+        "tags": [
+          "系统-角色管理"
+        ]
+      }
+    },
+    "/api/system/roles/all": {
+      "get": {
+        "operationId": "RoleController_all",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "获取启用角色下拉列表",
+        "tags": [
+          "系统-角色管理"
+        ]
+      }
+    },
+    "/api/system/roles/{id}": {
+      "put": {
+        "operationId": "RoleController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "修改角色",
+        "tags": [
+          "系统-角色管理"
+        ]
+      },
+      "delete": {
+        "operationId": "RoleController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除角色",
+        "tags": [
+          "系统-角色管理"
+        ]
+      }
+    },
+    "/api/system/roles/{id}/menus": {
+      "get": {
+        "operationId": "RoleController_getMenuIds",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "获取角色已授权的菜单 ID",
+        "tags": [
+          "系统-角色管理"
+        ]
+      },
+      "put": {
+        "operationId": "RoleController_assignMenus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignMenusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "给角色分配菜单权限",
+        "tags": [
+          "系统-角色管理"
+        ]
+      }
+    },
+    "/api/system/menus": {
+      "get": {
+        "operationId": "MenuController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "获取全部菜单（扁平列表）",
+        "tags": [
+          "系统-菜单管理"
+        ]
+      },
+      "post": {
+        "operationId": "MenuController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMenuDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "新增菜单",
+        "tags": [
+          "系统-菜单管理"
+        ]
+      }
+    },
+    "/api/system/menus/tree": {
+      "get": {
+        "operationId": "MenuController_tree",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "获取菜单树（菜单管理、角色授权共用）",
+        "tags": [
+          "系统-菜单管理"
+        ]
+      }
+    },
+    "/api/system/menus/{id}": {
+      "put": {
+        "operationId": "MenuController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMenuDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "修改菜单",
+        "tags": [
+          "系统-菜单管理"
+        ]
+      },
+      "delete": {
+        "operationId": "MenuController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除菜单",
+        "tags": [
+          "系统-菜单管理"
+        ]
+      }
+    },
+    "/api/system/dict/types": {
+      "get": {
+        "operationId": "DictController_listTypes",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "default": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "名称/编码模糊搜索",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "状态：1 启用 0 禁用",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "分页查询字典类型",
+        "tags": [
+          "系统-数据字典"
+        ]
+      },
+      "post": {
+        "operationId": "DictController_createType",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDictTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "新增字典类型",
+        "tags": [
+          "系统-数据字典"
+        ]
+      }
+    },
+    "/api/system/dict/types/all": {
+      "get": {
+        "operationId": "DictController_allTypes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "全部启用字典类型",
+        "tags": [
+          "系统-数据字典"
+        ]
+      }
+    },
+    "/api/system/dict/types/{id}": {
+      "put": {
+        "operationId": "DictController_updateType",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDictTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "修改字典类型",
+        "tags": [
+          "系统-数据字典"
+        ]
+      },
+      "delete": {
+        "operationId": "DictController_removeType",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除字典类型（同时删除其字典项）",
+        "tags": [
+          "系统-数据字典"
+        ]
+      }
+    },
+    "/api/system/dict/items": {
+      "get": {
+        "operationId": "DictController_listItems",
+        "parameters": [
+          {
+            "name": "typeId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "查询某字典类型下的字典项",
+        "tags": [
+          "系统-数据字典"
+        ]
+      },
+      "post": {
+        "operationId": "DictController_createItem",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDictItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "新增字典项",
+        "tags": [
+          "系统-数据字典"
+        ]
+      }
+    },
+    "/api/system/dict/items/{id}": {
+      "put": {
+        "operationId": "DictController_updateItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDictItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "修改字典项",
+        "tags": [
+          "系统-数据字典"
+        ]
+      },
+      "delete": {
+        "operationId": "DictController_removeItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除字典项",
+        "tags": [
+          "系统-数据字典"
+        ]
+      }
+    },
+    "/api/system/dict/data/{code}": {
+      "get": {
+        "operationId": "DictController_dataByCode",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "按字典编码获取启用项（前端缓存使用）",
+        "tags": [
+          "系统-数据字典"
+        ]
+      }
+    },
+    "/api/system/configs": {
+      "get": {
+        "operationId": "ConfigController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "default": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "名称/键模糊搜索",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "分页查询系统参数",
+        "tags": [
+          "系统-参数配置"
+        ]
+      },
+      "post": {
+        "operationId": "ConfigController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateConfigDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "新增参数",
+        "tags": [
+          "系统-参数配置"
+        ]
+      }
+    },
+    "/api/system/configs/value/{key}": {
+      "get": {
+        "operationId": "ConfigController_getValue",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "按 key 获取参数值（登录即可访问）",
+        "tags": [
+          "系统-参数配置"
+        ]
+      }
+    },
+    "/api/system/configs/{id}": {
+      "put": {
+        "operationId": "ConfigController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateConfigDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "修改参数",
+        "tags": [
+          "系统-参数配置"
+        ]
+      },
+      "delete": {
+        "operationId": "ConfigController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除参数",
+        "tags": [
+          "系统-参数配置"
+        ]
+      }
+    },
+    "/api/system/files/upload": {
+      "post": {
+        "operationId": "FileController_upload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "上传文件（本地存储或对象存储）",
+        "tags": [
+          "系统-文件上传"
+        ]
+      }
+    },
+    "/api/system/jobs": {
+      "get": {
+        "operationId": "JobController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "default": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "任务名称/处理器模糊搜索",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "状态：1 启用 0 停用",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "分页查询定时任务",
+        "tags": [
+          "系统-定时任务"
+        ]
+      },
+      "post": {
+        "operationId": "JobController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateJobDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "新增定时任务",
+        "tags": [
+          "系统-定时任务"
+        ]
+      }
+    },
+    "/api/system/jobs/handlers": {
+      "get": {
+        "operationId": "JobController_handlers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "获取可用的任务处理器列表",
+        "tags": [
+          "系统-定时任务"
+        ]
+      }
+    },
+    "/api/system/jobs/{id}": {
+      "put": {
+        "operationId": "JobController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateJobDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "修改定时任务",
+        "tags": [
+          "系统-定时任务"
+        ]
+      },
+      "delete": {
+        "operationId": "JobController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除定时任务",
+        "tags": [
+          "系统-定时任务"
+        ]
+      }
+    },
+    "/api/system/jobs/{id}/status": {
+      "put": {
+        "operationId": "JobController_changeStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateJobStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "启用/停用任务",
+        "tags": [
+          "系统-定时任务"
+        ]
+      }
+    },
+    "/api/system/jobs/{id}/run": {
+      "post": {
+        "operationId": "JobController_run",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "手动执行一次任务",
+        "tags": [
+          "系统-定时任务"
+        ]
+      }
+    },
+    "/api/dashboard/overview": {
+      "get": {
+        "operationId": "DashboardController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "概览统计",
+        "tags": [
+          "仪表盘"
+        ]
+      }
+    },
+    "/api/dashboard/login-trend": {
+      "get": {
+        "operationId": "DashboardController_loginTrend",
+        "parameters": [
+          {
+            "name": "days",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "登录趋势（默认最近 7 天）",
+        "tags": [
+          "仪表盘"
+        ]
+      }
+    },
+    "/api/dashboard/recent-logins": {
+      "get": {
+        "operationId": "DashboardController_recentLogins",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "最近登录记录",
+        "tags": [
+          "仪表盘"
+        ]
+      }
+    },
+    "/api/dashboard/recent-operations": {
+      "get": {
+        "operationId": "DashboardController_recentOperations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "最近操作记录",
+        "tags": [
+          "仪表盘"
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "服务健康状态",
+        "tags": [
+          "健康检查"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "通用中后台脚手架 API",
+    "description": "认证、RBAC、字典、参数、日志、文件、定时任务等通用能力",
+    "version": "0.1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "登录账号",
+            "example": "admin"
+          },
+          "password": {
+            "type": "string",
+            "description": "登录密码",
+            "example": "Admin@123456"
+          },
+          "captchaId": {
+            "type": "string",
+            "description": "验证码 ID（开启验证码时必填）"
+          },
+          "captchaCode": {
+            "type": "string",
+            "description": "验证码内容（开启验证码时必填）"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ]
+      },
+      "RefreshTokenDto": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "description": "刷新令牌"
+          }
+        },
+        "required": [
+          "refreshToken"
+        ]
+      },
+      "ChangePasswordDto": {
+        "type": "object",
+        "properties": {
+          "oldPassword": {
+            "type": "string",
+            "description": "原密码"
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "新密码，至少 6 位"
+          }
+        },
+        "required": [
+          "oldPassword",
+          "newPassword"
+        ]
+      },
+      "CreateUserDto": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "登录账号"
+          },
+          "password": {
+            "type": "string",
+            "description": "登录密码"
+          },
+          "nickname": {
+            "type": "string",
+            "description": "昵称"
+          },
+          "email": {
+            "type": "string",
+            "description": "邮箱"
+          },
+          "phone": {
+            "type": "string",
+            "description": "手机号"
+          },
+          "avatar": {
+            "type": "string",
+            "description": "头像地址"
+          },
+          "status": {
+            "type": "number",
+            "description": "状态：1 启用 0 禁用",
+            "default": 1
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          },
+          "roleIds": {
+            "description": "角色 ID 列表",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ]
+      },
+      "UpdateUserDto": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "登录账号"
+          },
+          "nickname": {
+            "type": "string",
+            "description": "昵称"
+          },
+          "email": {
+            "type": "string",
+            "description": "邮箱"
+          },
+          "phone": {
+            "type": "string",
+            "description": "手机号"
+          },
+          "avatar": {
+            "type": "string",
+            "description": "头像地址"
+          },
+          "status": {
+            "type": "number",
+            "description": "状态：1 启用 0 禁用",
+            "default": 1
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          },
+          "roleIds": {
+            "description": "角色 ID 列表",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "ResetPasswordDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "新密码"
+          }
+        },
+        "required": [
+          "password"
+        ]
+      },
+      "AssignRolesDto": {
+        "type": "object",
+        "properties": {
+          "roleIds": {
+            "description": "角色 ID 列表",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "roleIds"
+        ]
+      },
+      "CreateRoleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "角色名称"
+          },
+          "code": {
+            "type": "string",
+            "description": "角色编码，仅支持小写字母、数字、下划线",
+            "example": "system_admin"
+          },
+          "sort": {
+            "type": "number",
+            "description": "排序，越小越靠前",
+            "default": 0
+          },
+          "status": {
+            "type": "number",
+            "description": "状态：1 启用 0 禁用",
+            "default": 1
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          }
+        },
+        "required": [
+          "name",
+          "code"
+        ]
+      },
+      "UpdateRoleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "角色名称"
+          },
+          "code": {
+            "type": "string",
+            "description": "角色编码，仅支持小写字母、数字、下划线",
+            "example": "system_admin"
+          },
+          "sort": {
+            "type": "number",
+            "description": "排序，越小越靠前",
+            "default": 0
+          },
+          "status": {
+            "type": "number",
+            "description": "状态：1 启用 0 禁用",
+            "default": 1
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          }
+        }
+      },
+      "AssignMenusDto": {
+        "type": "object",
+        "properties": {
+          "menuIds": {
+            "description": "菜单 ID 列表",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "menuIds"
+        ]
+      },
+      "CreateMenuDto": {
+        "type": "object",
+        "properties": {
+          "parentId": {
+            "type": "number",
+            "description": "父级菜单 ID，0 表示根节点",
+            "default": 0
+          },
+          "name": {
+            "type": "string",
+            "description": "菜单名称"
+          },
+          "type": {
+            "type": "string",
+            "description": "类型：dir 目录 / menu 页面 / button 按钮",
+            "enum": [
+              "dir",
+              "menu",
+              "button"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "路由路径，目录与页面必填",
+            "example": "/system/user"
+          },
+          "component": {
+            "type": "string",
+            "description": "前端组件路径，页面必填",
+            "example": "system/user/index"
+          },
+          "icon": {
+            "type": "string",
+            "description": "Element Plus 图标名",
+            "example": "User"
+          },
+          "permission": {
+            "type": "string",
+            "description": "权限标识，按钮必填",
+            "example": "system:user:create"
+          },
+          "sort": {
+            "type": "number",
+            "description": "排序，越小越靠前",
+            "default": 0
+          },
+          "visible": {
+            "type": "number",
+            "description": "是否显示在侧边栏：1 显示 0 隐藏",
+            "default": 1
+          },
+          "keepAlive": {
+            "type": "number",
+            "description": "是否缓存页面：1 是 0 否",
+            "default": 1
+          },
+          "status": {
+            "type": "number",
+            "description": "状态：1 启用 0 禁用",
+            "default": 1
+          },
+          "redirect": {
+            "type": "string",
+            "description": "重定向地址"
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "UpdateMenuDto": {
+        "type": "object",
+        "properties": {
+          "parentId": {
+            "type": "number",
+            "description": "父级菜单 ID，0 表示根节点",
+            "default": 0
+          },
+          "name": {
+            "type": "string",
+            "description": "菜单名称"
+          },
+          "type": {
+            "type": "string",
+            "description": "类型：dir 目录 / menu 页面 / button 按钮",
+            "enum": [
+              "dir",
+              "menu",
+              "button"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "路由路径，目录与页面必填",
+            "example": "/system/user"
+          },
+          "component": {
+            "type": "string",
+            "description": "前端组件路径，页面必填",
+            "example": "system/user/index"
+          },
+          "icon": {
+            "type": "string",
+            "description": "Element Plus 图标名",
+            "example": "User"
+          },
+          "permission": {
+            "type": "string",
+            "description": "权限标识，按钮必填",
+            "example": "system:user:create"
+          },
+          "sort": {
+            "type": "number",
+            "description": "排序，越小越靠前",
+            "default": 0
+          },
+          "visible": {
+            "type": "number",
+            "description": "是否显示在侧边栏：1 显示 0 隐藏",
+            "default": 1
+          },
+          "keepAlive": {
+            "type": "number",
+            "description": "是否缓存页面：1 是 0 否",
+            "default": 1
+          },
+          "status": {
+            "type": "number",
+            "description": "状态：1 启用 0 禁用",
+            "default": 1
+          },
+          "redirect": {
+            "type": "string",
+            "description": "重定向地址"
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          }
+        }
+      },
+      "CreateDictTypeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "字典名称",
+            "example": "用户状态"
+          },
+          "code": {
+            "type": "string",
+            "description": "字典编码，仅支持小写下划线",
+            "example": "user_status"
+          },
+          "status": {
+            "type": "number",
+            "description": "状态：1 启用 0 禁用",
+            "default": 1
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          }
+        },
+        "required": [
+          "name",
+          "code"
+        ]
+      },
+      "UpdateDictTypeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "字典名称",
+            "example": "用户状态"
+          },
+          "code": {
+            "type": "string",
+            "description": "字典编码，仅支持小写下划线",
+            "example": "user_status"
+          },
+          "status": {
+            "type": "number",
+            "description": "状态：1 启用 0 禁用",
+            "default": 1
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          }
+        }
+      },
+      "CreateDictItemDto": {
+        "type": "object",
+        "properties": {
+          "typeId": {
+            "type": "number",
+            "description": "所属字典类型 ID"
+          },
+          "label": {
+            "type": "string",
+            "description": "展示文本"
+          },
+          "value": {
+            "type": "string",
+            "description": "存储值"
+          },
+          "sort": {
+            "type": "number",
+            "description": "排序，越小越靠前",
+            "default": 0
+          },
+          "status": {
+            "type": "number",
+            "description": "状态：1 启用 0 禁用",
+            "default": 1
+          },
+          "tagType": {
+            "type": "string",
+            "description": "标签颜色：success/warning/danger/info/primary"
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          }
+        },
+        "required": [
+          "typeId",
+          "label",
+          "value"
+        ]
+      },
+      "UpdateDictItemDto": {
+        "type": "object",
+        "properties": {
+          "typeId": {
+            "type": "number",
+            "description": "所属字典类型 ID"
+          },
+          "label": {
+            "type": "string",
+            "description": "展示文本"
+          },
+          "value": {
+            "type": "string",
+            "description": "存储值"
+          },
+          "sort": {
+            "type": "number",
+            "description": "排序，越小越靠前",
+            "default": 0
+          },
+          "status": {
+            "type": "number",
+            "description": "状态：1 启用 0 禁用",
+            "default": 1
+          },
+          "tagType": {
+            "type": "string",
+            "description": "标签颜色：success/warning/danger/info/primary"
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          }
+        }
+      },
+      "CreateConfigDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "参数名称",
+            "example": "站点名称"
+          },
+          "configKey": {
+            "type": "string",
+            "description": "参数键",
+            "example": "site.name"
+          },
+          "configValue": {
+            "type": "string",
+            "description": "参数值"
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          }
+        },
+        "required": [
+          "name",
+          "configKey",
+          "configValue"
+        ]
+      },
+      "UpdateConfigDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "参数名称",
+            "example": "站点名称"
+          },
+          "configKey": {
+            "type": "string",
+            "description": "参数键",
+            "example": "site.name"
+          },
+          "configValue": {
+            "type": "string",
+            "description": "参数值"
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          }
+        }
+      },
+      "CreateJobDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "任务名称",
+            "example": "清理操作日志"
+          },
+          "handler": {
+            "type": "string",
+            "description": "处理器标识",
+            "example": "clean-operation-log"
+          },
+          "cron": {
+            "type": "string",
+            "description": "Cron 表达式（秒 分 时 日 月 周）",
+            "example": "0 0 2 * * *"
+          },
+          "params": {
+            "type": "string",
+            "description": "任务参数（JSON 字符串）",
+            "example": "{\"days\": 90}"
+          },
+          "status": {
+            "type": "number",
+            "description": "状态：1 启用 0 停用",
+            "default": 1
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          }
+        },
+        "required": [
+          "name",
+          "handler",
+          "cron"
+        ]
+      },
+      "UpdateJobDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "任务名称",
+            "example": "清理操作日志"
+          },
+          "handler": {
+            "type": "string",
+            "description": "处理器标识",
+            "example": "clean-operation-log"
+          },
+          "cron": {
+            "type": "string",
+            "description": "Cron 表达式（秒 分 时 日 月 周）",
+            "example": "0 0 2 * * *"
+          },
+          "params": {
+            "type": "string",
+            "description": "任务参数（JSON 字符串）",
+            "example": "{\"days\": 90}"
+          },
+          "status": {
+            "type": "number",
+            "description": "状态：1 启用 0 停用",
+            "default": 1
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          }
+        }
+      },
+      "UpdateJobStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "number",
+            "description": "状态：1 启用 0 停用"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      }
+    }
+  }
+}

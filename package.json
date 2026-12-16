@@ -21,6 +21,7 @@
     "format:check": "prettier --check .",
     "check": "pnpm lint && pnpm typecheck",
     "smoke": "bash scripts/ci-smoke.sh",
+    "openapi:export": "bash scripts/export-openapi.sh",
     "seed": "pnpm --filter @admin/server seed",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
