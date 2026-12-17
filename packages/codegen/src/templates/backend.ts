@@ -742,7 +742,7 @@ function renderController(schema: CodegenSchema): string {
   @Post('import')
   @Perms('${permPrefix}:import')
   @Log('${safeBusinessName}', '导入${safeBusinessName}')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: EXCEL_MAX_IMPORT_FILE_SIZE, files: 1 } }))
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -761,7 +761,7 @@ function renderController(schema: CodegenSchema): string {
 
   return `${generatedHeader(`${schema.businessName}接口：分页查询与增删改${hasExcel ? '、Excel 导入导出' : ''}`)}
 import { Log, Perms } from '@/common/decorators/auth.decorators';
-${hasExcel ? `import { RawResponse } from '@/common/decorators/raw-response.decorator';\n` : ''}${hasExcel ? `import { sendExcel, XLSX_CONTENT_TYPE } from '@/common/excel/excel.response';\n` : ''}import { ${nestImports} } from '@nestjs/common';
+${hasExcel ? `import { RawResponse } from '@/common/decorators/raw-response.decorator';\n` : ''}${hasExcel ? `import { sendExcel, XLSX_CONTENT_TYPE } from '@/common/excel/excel.response';\n` : ''}${hasExcel ? `import { EXCEL_MAX_IMPORT_FILE_SIZE } from '@/common/excel/excel.types';\n` : ''}import { ${nestImports} } from '@nestjs/common';
 ${hasExcel ? `import { FileInterceptor } from '@nestjs/platform-express';\n` : ''}import { ${swaggerImports} } from '@nestjs/swagger';
 ${hasExcel ? `import type { Response } from 'express';\n` : ''}import {
   Create${schema.entityName}Dto,

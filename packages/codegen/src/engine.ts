@@ -349,6 +349,62 @@ export function findExistingEntity(workspaceRoot: string, tableName: string): Ex
   return null;
 }
 
+/** 生成产物中可识别归属的标记：实体表名、控制器接口路径与前端接口地址 */
+const ENTITY_TABLE_PATTERN = /@Entity\(\s*['"]([^'"]+)['"]\s*\)/;
+const CONTROLLER_PATH_PATTERN = /@Controller\(\s*['"]([^'"]+)['"]\s*\)/;
+const API_URL_PATTERN = /url:\s*['"`]\/([a-z0-9-]+(?:\/[a-z0-9-]+)*)/g;
+
+/**
+ * 校验目标资源是否已被另一张表占用：模块目录与前端接口文件只按 resourceName 命名，
+ * sys_product 与 biz_product 会落到同一批路径，命中其他表的生成产物时必须报错而不是静默覆盖。
+ */
+function assertResourceOwnership(workspaceRoot: string, schema: CodegenSchema): void {
+  const expectedTables = new Set([
+    schema.tableName,
+    ...(schema.children ?? []).map((child) => child.tableName)
+  ]);
+  const moduleDir = join(workspaceRoot, 'apps/server/src/modules', schema.resourceName);
+  let entityProvesOwnership = false;
+  for (const filePath of collectEntityFiles(moduleDir)) {
+    const content = readFileSync(filePath, 'utf8');
+    if (!content.includes(GENERATED_MARKER)) continue;
+    const tableName = content.match(ENTITY_TABLE_PATTERN)?.[1];
+    if (!tableName) continue;
+    if (!expectedTables.has(tableName)) {
+      throw new Error(
+        `模块目录 apps/server/src/modules/${schema.resourceName} 下已存在数据表 ${tableName} 的生成产物，本次生成的数据表为 ${schema.tableName}；请调整 moduleName 或 resourceName 后重试，避免覆盖已有代码`
+      );
+    }
+    entityProvesOwnership = true;
+  }
+  if (entityProvesOwnership) return;
+
+  // 模块目录里没有可证明归属的生成实体时，再按接口路径识别其他模块的同名产物
+  const targets = [
+    join(moduleDir, `${schema.resourceName}.controller.ts`),
+    join(workspaceRoot, 'apps/web/src/api', `${schema.resourceName}.ts`)
+  ];
+  for (const target of targets) {
+    if (!existsSync(target)) continue;
+    const content = readFileSync(target, 'utf8');
+    if (!content.includes(GENERATED_MARKER)) continue;
+    const controllerPath = content.match(CONTROLLER_PATH_PATTERN)?.[1];
+    const urls = [...content.matchAll(API_URL_PATTERN)].map((item) => item[1]);
+    const foreign =
+      controllerPath && controllerPath !== schema.apiPath
+        ? controllerPath
+        : urls.length > 0 &&
+            !urls.some((url) => url === schema.apiPath || url.startsWith(`${schema.apiPath}/`))
+          ? urls[0]
+          : null;
+    if (foreign) {
+      throw new Error(
+        `文件 ${relative(workspaceRoot, target).split(sep).join('/')} 已存在接口 ${foreign} 的生成产物，本次生成的接口路径为 ${schema.apiPath}；请调整 moduleName 或 resourceName 后重试，避免覆盖已有代码`
+      );
+    }
+  }
+}
+
 /** 构建一个独占生成文件的结果（含状态与差异） */
 async function buildOwnedFile(
   workspaceRoot: string,
@@ -394,6 +450,7 @@ export async function previewGeneration(
   workspaceRoot: string
 ): Promise<CodegenPreviewResult> {
   assertValidSchema(schema);
+  assertResourceOwnership(workspaceRoot, schema);
   const warnings: string[] = [];
   const existingEntity = findExistingEntity(workspaceRoot, schema.tableName);
   if (existingEntity) {
@@ -532,21 +589,44 @@ export async function applyGeneration(
       files: []
     };
 
-    for (const file of pending) {
-      const abs = assertInsideWorkspace(workspaceRoot, file.path);
-      const isCreate = file.originalContent === null;
-      if (!isCreate) {
-        const backupPath = assertInsideWorkspace(workspaceRoot, join('.codegen', 'backups', id, file.path));
-        mkdirSync(dirname(backupPath), { recursive: true });
-        writeFileSync(backupPath, file.originalContent as string, 'utf8');
+    // 写入必须原子：任一步失败都要把已处理的文件还原，避免留下既无记录也无法撤销的半成品源码
+    const processed: Array<{ abs: string; originalContent: string | null }> = [];
+    try {
+      for (const file of pending) {
+        const abs = assertInsideWorkspace(workspaceRoot, file.path);
+        const isCreate = file.originalContent === null;
+        if (!isCreate) {
+          const backupPath = assertInsideWorkspace(workspaceRoot, join('.codegen', 'backups', id, file.path));
+          mkdirSync(dirname(backupPath), { recursive: true });
+          writeFileSync(backupPath, file.originalContent as string, 'utf8');
+        }
+        mkdirSync(dirname(abs), { recursive: true });
+        // 先登记再写入：写入中途失败时目标文件可能已被写坏，同样需要还原
+        processed.push({ abs, originalContent: file.originalContent });
+        writeFileSync(abs, file.content, 'utf8');
+        record.files.push({
+          path: file.path,
+          action: isCreate ? 'create' : 'update',
+          hash: hashContent(file.content)
+        });
       }
-      mkdirSync(dirname(abs), { recursive: true });
-      writeFileSync(abs, file.content, 'utf8');
-      record.files.push({
-        path: file.path,
-        action: isCreate ? 'create' : 'update',
-        hash: hashContent(file.content)
-      });
+    } catch (error) {
+      for (const item of [...processed].reverse()) {
+        try {
+          if (item.originalContent === null) {
+            if (existsSync(item.abs)) {
+              rmSync(item.abs);
+              cleanupEmptyDirs(dirname(item.abs), workspaceRoot);
+            }
+          } else {
+            mkdirSync(dirname(item.abs), { recursive: true });
+            writeFileSync(item.abs, item.originalContent, 'utf8');
+          }
+        } catch {
+          // 还原失败不掩盖原始错误，由调用方根据报错人工处理
+        }
+      }
+      throw error;
     }
 
     mkdirSync(recordsDir(workspaceRoot), { recursive: true });

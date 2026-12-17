@@ -1,6 +1,14 @@
 /** 代码生成引擎自测：规则推断、模板产物、AST 幂等合并、写入与撤销、ZIP 打包。 */
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { TableColumnMeta } from '../types';
@@ -553,6 +561,86 @@ export class LegacyProduct extends BaseEntity {
       assert.ok(dto?.content.includes(escapedLabel));
     } finally {
       rmSync(securityWorkspace, { recursive: true, force: true });
+    }
+  }
+
+  // 14. 写入中途失败：已处理的文件必须全部还原（新建的删除、被覆盖的恢复），且不留下生成记录
+  {
+    const failWorkspace = createWorkspace();
+    try {
+      const viewPath = join(failWorkspace, 'apps/web/src/views/business/product/index.vue');
+      // 把视图文件换成指向不存在目录的符号链接：写入该路径必然失败，且它位于写入顺序靠后的位置
+      const blockView = (): void => {
+        rmSync(dirname(viewPath), { recursive: true, force: true });
+        mkdirSync(dirname(viewPath), { recursive: true });
+        symlinkSync(join(dirname(viewPath), 'missing/index.vue'), viewPath);
+      };
+
+      // 新建文件：失败后必须删除，且共享文件与记录不受影响
+      blockView();
+      await assert.rejects(() => applyGeneration(schema, failWorkspace));
+      const entityPath = join(failWorkspace, 'apps/server/src/modules/product/entities/product.entity.ts');
+      assert.equal(existsSync(entityPath), false);
+      assert.equal(existsSync(join(failWorkspace, 'apps/web/src/api/product.ts')), false);
+      assert.equal((await listGenerationRecords(failWorkspace)).length, 0);
+      const seed = readFileSync(join(failWorkspace, 'apps/server/src/database/seed.ts'), 'utf8');
+      assert.ok(!seed.includes('business-product'));
+
+      // 被覆盖文件：失败后必须恢复原内容
+      rmSync(dirname(viewPath), { recursive: true, force: true });
+      await applyGeneration(schema, failWorkspace);
+      const entityBefore = readFileSync(entityPath, 'utf8');
+      blockView();
+      await assert.rejects(() => applyGeneration({ ...schema, businessName: '商品二' }, failWorkspace));
+      assert.equal(readFileSync(entityPath, 'utf8'), entityBefore);
+    } finally {
+      rmSync(failWorkspace, { recursive: true, force: true });
+    }
+  }
+
+  // 15. 跨表同名资源：已生成 biz_product 后再生成 sys_product 必须报错，而不是静默覆盖
+  {
+    const conflictWorkspace = createWorkspace();
+    try {
+      const bizSchema = inferSchema({ name: 'biz_product', comment: '商品' }, columns);
+      await applyGeneration(bizSchema, conflictWorkspace);
+      const sysSchema = inferSchema({ name: 'sys_product', comment: '系统商品' }, columns);
+      await assert.rejects(() => previewGeneration(sysSchema, conflictWorkspace), /数据表 biz_product/);
+      await assert.rejects(() => applyGeneration(sysSchema, conflictWorkspace), /数据表 biz_product/);
+      const entity = readFileSync(
+        join(conflictWorkspace, 'apps/server/src/modules/product/entities/product.entity.ts'),
+        'utf8'
+      );
+      assert.ok(entity.includes("@Entity('biz_product')"));
+
+      // 模块目录没有生成实体时，按接口路径识别其他模块的同名接口文件
+      rmSync(join(conflictWorkspace, 'apps/server/src/modules/product'), { recursive: true, force: true });
+      await assert.rejects(() => previewGeneration(sysSchema, conflictWorkspace), /接口 business\/products/);
+    } finally {
+      rmSync(conflictWorkspace, { recursive: true, force: true });
+    }
+  }
+
+  // 16. 生成的 Excel 导入接口必须带体积与文件数限制
+  {
+    const excelWorkspace = createWorkspace();
+    try {
+      const excelSchema = inferSchema({ name: 'biz_product', comment: '商品' }, columns);
+      excelSchema.excel = true;
+      const preview = await previewGeneration(excelSchema, excelWorkspace);
+      const controller = preview.files.find((file) => file.path.endsWith('product.controller.ts'));
+      assert.ok(
+        controller?.content.includes(
+          "FileInterceptor('file', { limits: { fileSize: EXCEL_MAX_IMPORT_FILE_SIZE, files: 1 } })"
+        )
+      );
+      assert.ok(
+        controller?.content.includes(
+          "import { EXCEL_MAX_IMPORT_FILE_SIZE } from '@/common/excel/excel.types';"
+        )
+      );
+    } finally {
+      rmSync(excelWorkspace, { recursive: true, force: true });
     }
   }
 

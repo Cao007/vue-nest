@@ -261,7 +261,13 @@ export class GeneratorService {
   /** 撤销某次写入：恢复/删除源码文件，并清理此前由 pnpm seed 写入数据库的菜单与按钮权限 */
   async rollback(recordId: string): Promise<CodegenApplyRecord> {
     this.assertCanApply();
-    const record = await this.run(() => rollbackGeneration(recordId, this.workspaceRoot));
+    const records = await this.run(() => listGenerationRecords(this.workspaceRoot));
+    const existing = records.find((item) => item.id === recordId);
+    if (!existing) throw BusinessException.notFound('生成记录不存在');
+    // 记录已标记撤销时跳过文件撤销，只重做数据库菜单清理（幂等），保证上次清理失败后可以重试
+    const record = existing.rolledBackAt
+      ? existing
+      : await this.run(() => rollbackGeneration(recordId, this.workspaceRoot));
     try {
       await this.removeGeneratedMenus(record.schema);
     } catch (error) {
@@ -272,7 +278,8 @@ export class GeneratorService {
 
   /**
    * 清理某次生成对应的菜单与按钮权限：
-   * 只匹配生成器写入的 path + component 组合与权限码，避免误删手工菜单，并刷新权限缓存版本。
+   * 只匹配生成器写入的 path + component 组合，并只在该菜单之下删除生成器写入的按钮权限，
+   * 避免误删其他菜单下同权限码的按钮，并刷新权限缓存版本。
    */
   private async removeGeneratedMenus(schema: CodegenSchema): Promise<void> {
     const permPrefix = `${schema.moduleName}:${schema.resourceName}`;
@@ -281,26 +288,37 @@ export class GeneratorService {
       `SELECT id FROM sys_menu WHERE type = 'menu' AND path = ? AND component = ?`,
       [schema.routePath, component]
     )) as Array<{ id: number }>;
+    // 菜单行不存在时不做按权限码的全局兜底删除，避免误删其他菜单下的按钮
+    const menuIds = [...new Set(menuRows.map((row) => Number(row.id)))];
+    if (menuIds.length === 0) return;
+    const placeholders = menuIds.map(() => '?').join(',');
+
+    // 生成菜单下若挂有手工子页面，删除会让其下按钮悬空，直接拒绝并提示人工处理
+    const manualRows = (await this.dataSource.query(
+      `SELECT name FROM sys_menu WHERE parent_id IN (${placeholders}) AND type <> 'button'`,
+      menuIds
+    )) as Array<{ name: string }>;
+    if (manualRows.length > 0) {
+      throw BusinessException.business(
+        `生成菜单下存在手工子页面（${manualRows.map((row) => row.name).join('、')}），请先移除后再撤销，避免其下按钮悬空`
+      );
+    }
+
     const actions = ['create', 'update', 'delete', ...(schema.excel ? ['export', 'import'] : [])];
     const buttonRows = (await this.dataSource.query(
-      `SELECT id FROM sys_menu WHERE type = 'button' AND permission IN (${actions.map(() => '?').join(', ')})`,
-      actions.map((action) => `${permPrefix}:${action}`)
+      `SELECT id FROM sys_menu
+        WHERE type = 'button'
+          AND parent_id IN (${placeholders})
+          AND permission IN (${actions.map(() => '?').join(', ')})`,
+      [...menuIds, ...actions.map((action) => `${permPrefix}:${action}`)]
     )) as Array<{ id: number }>;
 
-    let ids = [...new Set([...menuRows, ...buttonRows].map((row) => Number(row.id)))];
-    if (ids.length === 0) return;
+    const ids = [...new Set([...menuIds, ...buttonRows.map((row) => Number(row.id))])];
 
-    // 菜单下可能还挂有手工新增的子按钮，一并清理以保持菜单树干净
-    const childRows = (await this.dataSource.query(
-      `SELECT id FROM sys_menu WHERE parent_id IN (${ids.map(() => '?').join(',')})`,
-      ids
-    )) as Array<{ id: number }>;
-    ids = [...new Set([...ids, ...childRows.map((row) => Number(row.id))])];
-
-    const placeholders = ids.map(() => '?').join(',');
+    const idPlaceholders = ids.map(() => '?').join(',');
     await this.dataSource.transaction(async (manager) => {
-      await manager.query(`DELETE FROM sys_role_menu WHERE menu_id IN (${placeholders})`, ids);
-      await manager.query(`DELETE FROM sys_menu WHERE id IN (${placeholders})`, ids);
+      await manager.query(`DELETE FROM sys_role_menu WHERE menu_id IN (${idPlaceholders})`, ids);
+      await manager.query(`DELETE FROM sys_menu WHERE id IN (${idPlaceholders})`, ids);
     });
     await this.permissionService.bumpVersion();
   }
