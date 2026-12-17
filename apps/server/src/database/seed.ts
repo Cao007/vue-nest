@@ -220,6 +220,22 @@ const MENU_SEEDS: MenuSeed[] = [
     sort: 3
   },
   {
+    key: 'system-dict-export',
+    parentKey: 'system-dict',
+    name: '导出字典',
+    type: 'button',
+    permission: 'system:dict:export',
+    sort: 4
+  },
+  {
+    key: 'system-dict-import',
+    parentKey: 'system-dict',
+    name: '导入字典',
+    type: 'button',
+    permission: 'system:dict:import',
+    sort: 5
+  },
+  {
     key: 'system-config',
     parentKey: 'system',
     name: '参数配置',

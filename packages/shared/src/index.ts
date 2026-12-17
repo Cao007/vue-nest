@@ -60,3 +60,31 @@ export const REFRESH_TOKEN_KEY = 'admin_refresh_token';
 
 /** 超级管理员角色编码：拥有全部权限 */
 export const SUPER_ADMIN_ROLE = 'super_admin';
+
+/** Excel 导入校验失败明细：row 为 Excel 行号（从 1 开始，含表头行） */
+export interface ExcelImportError {
+  /** 业务字段标识（对应后端导入列 key） */
+  field: string;
+  /** Excel 列标题 */
+  column: string;
+  /** 错误提示文案 */
+  message: string;
+  /** Excel 行号（从 1 开始，含表头行） */
+  row: number;
+}
+
+/** Excel 导入接口统一返回结构：errors 非空时视为校验未通过，业务方不应落库 */
+export interface ExcelImportResult {
+  /** 解析到的有效数据总行数（不含表头与空行） */
+  total: number;
+  /** 校验通过并写入的行数；存在错误时为 0 */
+  success: number;
+  /** 校验失败明细 */
+  errors: ExcelImportError[];
+}
+
+/** 单次 Excel 导入最大数据行数（前后端共用，模板提示与后端校验保持一致） */
+export const MAX_EXCEL_IMPORT_ROWS = 2000;
+
+/** 单次 Excel 导出最大数据行数（超出请缩小筛选范围，后续可替换为异步导出） */
+export const MAX_EXCEL_EXPORT_ROWS = 5000;

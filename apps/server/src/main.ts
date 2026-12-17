@@ -43,7 +43,9 @@ async function bootstrap(): Promise<void> {
             .split(',')
             .map((item) => item.trim())
             .filter(Boolean),
-    credentials: true
+    credentials: true,
+    // 导出接口通过 Content-Disposition 下发文件名，跨域场景下需显式暴露该响应头
+    exposedHeaders: ['Content-Disposition']
   });
   // 本地上传文件的静态访问：/uploads/2026/01/xxx.png
   app.useStaticAssets(uploadDir, { prefix: '/uploads/' });

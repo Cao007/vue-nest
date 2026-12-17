@@ -99,6 +99,17 @@
             <el-button v-perms="'system:dict:create'" type="primary" :icon="Plus" @click="openItemCreate">
               {{ t('system.dict.createItem') }}
             </el-button>
+            <el-button v-perms="'system:dict:import'" :icon="Upload" @click="openImportDialog">
+              {{ t('system.dict.import') }}
+            </el-button>
+            <el-button
+              v-perms="'system:dict:export'"
+              :icon="Download"
+              :loading="exporting"
+              @click="handleExport"
+            >
+              {{ t('system.dict.export') }}
+            </el-button>
             <TableColumnSetting
               :columns="itemColumns"
               @toggle="setItemVisible"
@@ -177,6 +188,81 @@
       </template>
     </el-dialog>
 
+    <!-- 导入字典项弹窗 -->
+    <el-dialog
+      v-model="importDialogVisible"
+      :title="t('system.dict.importTitle', { name: selectedType?.name ?? '' })"
+      width="620px"
+      destroy-on-close
+      @closed="resetImportState"
+    >
+      <div class="dict-import">
+        <el-alert
+          :title="t('system.dict.importTip', { rows: MAX_EXCEL_IMPORT_ROWS })"
+          type="info"
+          :closable="false"
+          show-icon
+        />
+        <div class="dict-import__template">
+          <el-button
+            link
+            type="primary"
+            :icon="Download"
+            :loading="templateExporting"
+            @click="handleDownloadTemplate"
+          >
+            {{ t('system.dict.downloadTemplate') }}
+          </el-button>
+        </div>
+        <el-upload
+          ref="importUploadRef"
+          class="dict-import__upload"
+          drag
+          action="#"
+          accept=".xlsx"
+          :auto-upload="false"
+          :limit="1"
+          :on-change="handleImportFileChange"
+          :on-remove="handleImportFileRemove"
+          :on-exceed="handleImportFileExceed"
+        >
+          <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
+          <div class="el-upload__text">{{ t('system.dict.importDropText') }}</div>
+          <template #tip>
+            <div class="el-upload__tip">{{ t('system.dict.importFileTip') }}</div>
+          </template>
+        </el-upload>
+
+        <!-- 校验未通过时展示失败行明细，本次不会写入任何数据 -->
+        <template v-if="importResult && importResult.errors.length > 0">
+          <el-alert
+            class="dict-import__result"
+            type="error"
+            :closable="false"
+            show-icon
+            :title="t('system.dict.importFailedTitle')"
+            :description="
+              t('system.dict.importFailedSummary', {
+                total: importResult.total,
+                errorCount: importResult.errors.length
+              })
+            "
+          />
+          <el-table :data="importResult.errors" size="small" border max-height="220">
+            <el-table-column prop="row" :label="t('system.dict.importErrorRow')" width="80" align="center" />
+            <el-table-column prop="column" :label="t('system.dict.importErrorColumn')" width="120" />
+            <el-table-column prop="message" :label="t('system.dict.importErrorMsg')" min-width="200" />
+          </el-table>
+        </template>
+      </div>
+      <template #footer>
+        <el-button @click="importDialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="importing" @click="handleImportSubmit">
+          {{ t('system.dict.importStart') }}
+        </el-button>
+      </template>
+    </el-dialog>
+
     <!-- 字典项弹窗 -->
     <el-dialog v-model="itemDialogVisible" :title="itemDialogTitle" width="520px" destroy-on-close>
       <el-form ref="itemFormRef" :model="itemForm" :rules="itemRules" label-width="120px">
@@ -235,11 +321,16 @@ import Pagination from '@/components/Pagination.vue';
 import DataTable from '@/components/DataTable.vue';
 import TableColumnSetting from '@/components/TableColumnSetting.vue';
 import { useTableColumns } from '@/composables/useTableColumns';
+import { useExport } from '@/composables/useExport';
+import { useImport } from '@/composables/useImport';
 import {
+  buildDictItemExportRequest,
+  buildDictItemTemplateRequest,
   createDictItem,
   createDictType,
   deleteDictItem,
   deleteDictType,
+  importDictItems,
   listDictItems,
   listDictTypes,
   updateDictItem,
@@ -247,8 +338,16 @@ import {
 } from '@/api/dict';
 import type { DictItemEntry, DictTypeItem } from '@/api/types';
 import { useDictStore } from '@/store/dict';
-import { Plus, Refresh, Search } from '@element-plus/icons-vue';
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
+import { MAX_EXCEL_IMPORT_ROWS, type ExcelImportResult } from '@admin/shared';
+import { Download, Plus, Refresh, Search, Upload, UploadFilled } from '@element-plus/icons-vue';
+import {
+  ElMessage,
+  ElMessageBox,
+  type FormInstance,
+  type FormRules,
+  type UploadFile,
+  type UploadInstance
+} from 'element-plus';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -326,6 +425,17 @@ const itemLoading = ref(false);
 const items = ref<DictItemEntry[]>([]);
 
 const submitting = ref(false);
+
+// 列表导出与模板下载共用 useExport 能力，各自维护独立的 loading 状态
+const { exporting, exportFile } = useExport();
+const { exporting: templateExporting, exportFile: exportTemplateFile } = useExport();
+// 导入提交 loading 由 useImport 统一维护
+const { importing, runImport } = useImport();
+
+const importDialogVisible = ref(false);
+const importUploadRef = ref<UploadInstance>();
+const importFile = ref<File | null>(null);
+const importResult = ref<ExcelImportResult | null>(null);
 
 const typeDialogVisible = ref(false);
 const editingTypeId = ref<number | null>(null);
@@ -556,6 +666,79 @@ async function handleItemDelete(row: DictItemEntry): Promise<void> {
   await loadItems();
 }
 
+/** 导出当前选中字典类型下的全部字典项 */
+async function handleExport(): Promise<void> {
+  if (!selectedType.value) return;
+  try {
+    await exportFile(
+      buildDictItemExportRequest(selectedType.value.id),
+      `dict-items-${selectedType.value.code}.xlsx`
+    );
+    ElMessage.success(t('system.dict.exportSuccess'));
+  } catch {
+    // 失败提示已由请求拦截器统一处理
+  }
+}
+
+/** 下载导入模板（走与导出相同的鉴权 blob 下载） */
+async function handleDownloadTemplate(): Promise<void> {
+  try {
+    await exportTemplateFile(buildDictItemTemplateRequest(), 'dict-items-template.xlsx');
+  } catch {
+    // 失败提示已由请求拦截器统一处理
+  }
+}
+
+function openImportDialog(): void {
+  importFile.value = null;
+  importResult.value = null;
+  importDialogVisible.value = true;
+}
+
+/** 弹窗关闭后清空已选文件与上次校验结果，避免下次打开残留 */
+function resetImportState(): void {
+  importUploadRef.value?.clearFiles();
+  importFile.value = null;
+  importResult.value = null;
+}
+
+function handleImportFileChange(uploadFile: UploadFile): void {
+  importFile.value = uploadFile.raw ?? null;
+  importResult.value = null;
+}
+
+function handleImportFileRemove(): void {
+  importFile.value = null;
+  importResult.value = null;
+}
+
+function handleImportFileExceed(): void {
+  ElMessage.warning(t('system.dict.importSingleFile'));
+}
+
+/** 提交导入：全部通过才关闭弹窗并刷新列表，存在校验错误时保留弹窗展示失败明细 */
+async function handleImportSubmit(): Promise<void> {
+  const type = selectedType.value;
+  const file = importFile.value;
+  if (!type) return;
+  if (!file) {
+    ElMessage.warning(t('system.dict.importFileRequired'));
+    return;
+  }
+  try {
+    const result = await runImport(() => importDictItems(type.id, file));
+    importResult.value = result;
+    if (result.errors.length === 0) {
+      ElMessage.success(t('system.dict.importSuccess', { count: result.success }));
+      importDialogVisible.value = false;
+      dictStore.clear();
+      await loadItems();
+    }
+  } catch {
+    // 失败提示已由请求拦截器统一处理
+  }
+}
+
 onMounted(loadTypes);
 </script>
 
@@ -587,6 +770,18 @@ onMounted(loadTypes);
     font-size: 15px;
     font-weight: 600;
     margin-right: 6px;
+  }
+}
+
+.dict-import {
+  &__template {
+    display: flex;
+    justify-content: flex-end;
+    margin: 12px 0 8px;
+  }
+
+  &__result {
+    margin: 16px 0 8px;
   }
 }
 </style>

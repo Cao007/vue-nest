@@ -44,6 +44,14 @@ export class CreateDictTypeDto {
 
 export class UpdateDictTypeDto extends PartialType(CreateDictTypeDto) {}
 
+/** 字典项导出 / 导入共用的目标字典类型参数 */
+export class DictItemTypeDto {
+  @ApiProperty({ description: '所属字典类型 ID' })
+  @Type(() => Number)
+  @IsInt({ message: '字典类型 ID 必须为整数' })
+  typeId: number;
+}
+
 export class CreateDictItemDto {
   @ApiProperty({ description: '所属字典类型 ID' })
   @Type(() => Number)

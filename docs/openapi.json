@@ -104,6 +104,34 @@
         "tags": [
           "认证中心"
         ]
+      },
+      "put": {
+        "operationId": "AuthController_updateProfile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新当前用户头像",
+        "tags": [
+          "认证中心"
+        ]
       }
     },
     "/api/auth/password": {
@@ -1262,6 +1290,100 @@
         ]
       }
     },
+    "/api/system/dict/items/export": {
+      "post": {
+        "operationId": "DictController_exportItems",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DictItemTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "导出字典项 Excel",
+        "tags": [
+          "系统-数据字典"
+        ]
+      }
+    },
+    "/api/system/dict/items/import/template": {
+      "get": {
+        "operationId": "DictController_downloadItemTemplate",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "下载字典项导入模板",
+        "tags": [
+          "系统-数据字典"
+        ]
+      }
+    },
+    "/api/system/dict/items/import": {
+      "post": {
+        "operationId": "DictController_importItems",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "typeId": {
+                    "type": "number",
+                    "description": "目标字典类型 ID"
+                  }
+                },
+                "required": [
+                  "file",
+                  "typeId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "导入字典项（校验通过后写入，存在错误时不落库）",
+        "tags": [
+          "系统-数据字典"
+        ]
+      }
+    },
     "/api/system/dict/data/{code}": {
       "get": {
         "operationId": "DictController_dataByCode",
@@ -1902,6 +2024,18 @@
           "refreshToken"
         ]
       },
+      "UpdateProfileDto": {
+        "type": "object",
+        "properties": {
+          "avatar": {
+            "type": "string",
+            "description": "头像地址，来自文件上传接口返回的 url"
+          }
+        },
+        "required": [
+          "avatar"
+        ]
+      },
       "ChangePasswordDto": {
         "type": "object",
         "properties": {
@@ -2383,6 +2517,18 @@
             "description": "备注"
           }
         }
+      },
+      "DictItemTypeDto": {
+        "type": "object",
+        "properties": {
+          "typeId": {
+            "type": "number",
+            "description": "所属字典类型 ID"
+          }
+        },
+        "required": [
+          "typeId"
+        ]
       },
       "CreateConfigDto": {
         "type": "object",

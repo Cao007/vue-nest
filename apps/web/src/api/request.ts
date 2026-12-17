@@ -56,6 +56,22 @@ interface TokenPairLike {
   refreshToken: string;
 }
 
+/** 提取错误响应中的业务提示：blob 下载失败时先把 Blob 读成文本再解析 JSON */
+async function extractErrorMessage(
+  data: ApiResponse<unknown> | Blob | undefined
+): Promise<string | undefined> {
+  if (!data) return undefined;
+  if (data instanceof Blob) {
+    try {
+      const parsed = JSON.parse(await data.text()) as Partial<ApiResponse<unknown>>;
+      return typeof parsed.message === 'string' && parsed.message ? parsed.message : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  return typeof data.message === 'string' && data.message ? data.message : undefined;
+}
+
 service.interceptors.request.use((config) => {
   const token = getAccessToken();
   if (token) {
@@ -79,7 +95,7 @@ service.interceptors.response.use(
     return Promise.reject(new Error(payload.message));
   },
   async (error) => {
-    const response = error.response as { status: number; data?: ApiResponse<unknown> } | undefined;
+    const response = error.response as { status: number; data?: ApiResponse<unknown> | Blob } | undefined;
     const status = response?.status;
     const config = error.config as RetryConfig | undefined;
     const url = config?.url ?? '';
@@ -119,7 +135,7 @@ service.interceptors.response.use(
     }
 
     const message =
-      response?.data?.message ||
+      (await extractErrorMessage(response?.data)) ||
       (status ? translate('request.failedWithStatus', { status }) : translate('request.networkError'));
     ElMessage.error(message);
     return Promise.reject(error);
