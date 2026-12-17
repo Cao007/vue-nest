@@ -96,7 +96,7 @@
           <el-input v-model="form.component" :placeholder="t('system.menu.componentPlaceholder')" />
         </el-form-item>
         <el-form-item v-if="form.type !== 'button'" :label="t('system.menu.icon')">
-          <el-input v-model="form.icon" :placeholder="t('system.menu.iconPlaceholder')" />
+          <IconPicker v-model="form.icon" />
         </el-form-item>
         <el-form-item v-if="form.type === 'button'" :label="t('system.menu.permission')">
           <el-input v-model="form.permission" :placeholder="t('system.menu.permissionPlaceholder')" />
@@ -139,6 +139,7 @@
 <script setup lang="ts">
 // 菜单管理：以树表格维护目录/菜单/按钮三级节点；菜单的 path、component、permission 决定前端动态路由与按钮权限。
 import DataTable from '@/components/DataTable.vue';
+import IconPicker from '@/components/IconPicker.vue';
 import TableColumnSetting from '@/components/TableColumnSetting.vue';
 import { useTableColumns } from '@/composables/useTableColumns';
 import { createMenu, deleteMenu, getMenuTree, updateMenu } from '@/api/menu';

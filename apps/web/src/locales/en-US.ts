@@ -67,7 +67,13 @@ const enUS: MessageSchema = {
     updateSuccess: 'Updated successfully',
     deleteSuccess: 'Deleted successfully',
     statusEnabled: 'Enabled',
-    statusDisabled: 'Disabled'
+    statusDisabled: 'Disabled',
+    iconPicker: {
+      placeholder: 'Select an icon',
+      searchPlaceholder: 'Search icons',
+      clear: 'Clear icon',
+      empty: 'No matching icons'
+    }
   },
 
   table: {
@@ -266,7 +272,6 @@ const enUS: MessageSchema = {
       component: 'Component Path',
       componentPlaceholder: 'e.g. system/user/index',
       icon: 'Icon',
-      iconPlaceholder: 'e.g. User',
       permission: 'Permission Code',
       permissionPlaceholder: 'e.g. system:user:create',
       visible: 'Visible',

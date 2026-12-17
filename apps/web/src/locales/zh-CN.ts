@@ -65,7 +65,13 @@ export default {
     updateSuccess: '修改成功',
     deleteSuccess: '删除成功',
     statusEnabled: '已启用',
-    statusDisabled: '已禁用'
+    statusDisabled: '已禁用',
+    iconPicker: {
+      placeholder: '请选择图标',
+      searchPlaceholder: '搜索图标',
+      clear: '清空图标',
+      empty: '无匹配图标'
+    }
   },
 
   table: {
@@ -262,7 +268,6 @@ export default {
       component: '组件路径',
       componentPlaceholder: '如：system/user/index',
       icon: '图标',
-      iconPlaceholder: '如：User',
       permission: '权限标识',
       permissionPlaceholder: '如：system:user:create',
       visible: '显示',

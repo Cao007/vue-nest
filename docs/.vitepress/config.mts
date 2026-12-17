@@ -74,6 +74,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: 'TableColumnSetting', link: '/components/table-column-setting' },
       { text: 'Pagination', link: '/components/pagination' },
       { text: 'DictTag', link: '/components/dict-tag' },
+      { text: 'IconPicker', link: '/components/icon-picker' },
       { text: 'useTableColumns', link: '/components/use-table-columns' }
     ]
   },

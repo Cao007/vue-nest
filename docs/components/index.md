@@ -10,6 +10,7 @@
 | [TableColumnSetting](./table-column-setting.md) | 列显隐与拖拽排序弹层                               |
 | [Pagination](./pagination.md)                   | 统一分页条，`v-model` 双向绑定页码与每页条数       |
 | [DictTag](./dict-tag.md)                        | 按字典编码与值渲染 `el-tag`                        |
+| [IconPicker](./icon-picker.md)                  | 图标搜索选择弹层，`v-model` 绑定图标名             |
 | [useTableColumns](./use-table-columns.md)       | 管理列定义、显隐、顺序及 `localStorage` 持久化     |
 
 ## 列表页标准组合
