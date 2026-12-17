@@ -50,10 +50,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
       code = BusinessCode.BAD_REQUEST;
       message = multerCode === 'LIMIT_FILE_SIZE' ? '文件大小超过限制' : '文件上传参数不合法';
     } else if (exception instanceof QueryFailedError) {
-      // SQL 细节只写日志，响应里返回通用提示，避免泄漏表结构
-      this.logger.error(`数据库操作失败：${(exception as Error).message}`);
-      message = '数据库操作失败，请稍后重试';
-      code = BusinessCode.INTERNAL_ERROR;
+      // 唯一键冲突（并发写入兜底）转 409，其余 SQL 细节只写日志，避免泄漏表结构
+      const driverError = (
+        exception as QueryFailedError & { driverError?: { errno?: number; code?: string } }
+      ).driverError;
+      const isDuplicate = driverError?.code === 'ER_DUP_ENTRY' || driverError?.errno === 1062;
+      if (isDuplicate) {
+        status = HttpStatus.CONFLICT;
+        code = BusinessCode.CONFLICT;
+        message = '数据已存在，请勿重复提交';
+      } else {
+        this.logger.error(`数据库操作失败：${(exception as Error).message}`);
+        message = '数据库操作失败，请稍后重试';
+        code = BusinessCode.INTERNAL_ERROR;
+      }
     } else {
       this.logger.error(
         `未捕获异常 ${request.method} ${request.url}：${(exception as Error)?.stack ?? String(exception)}`

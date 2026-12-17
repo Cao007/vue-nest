@@ -557,8 +557,11 @@ async function seedRoles(): Promise<{ superRole: SysRole; commonRole: SysRole }>
       })
     );
   }
-  if (!superRole.menus || superRole.menus.length !== allMenus.length) {
-    superRole.menus = allMenus;
+  // 按 id 集合增量补齐：只比较数量会漏掉「删一个旧菜单 + 加一个新菜单」这类等量变更
+  const superOwnedIds = new Set((superRole.menus ?? []).map((menu) => menu.id));
+  const superMissing = allMenus.filter((menu) => !superOwnedIds.has(menu.id));
+  if (superMissing.length > 0) {
+    superRole.menus = [...(superRole.menus ?? []), ...superMissing];
     await roleRepository.save(superRole);
   }
 
@@ -762,23 +765,27 @@ async function seedJobs(): Promise<void> {
 
 async function main(): Promise<void> {
   console.log('开始初始化数据库…');
-  await AppDataSource.initialize();
-  // 仅显式开启 DB_SYNCHRONIZE=true/1 时补表，与应用配置默认 false 保持一致；生产依赖迁移
-  if (process.env.DB_SYNCHRONIZE === 'true' || process.env.DB_SYNCHRONIZE === '1') {
-    await AppDataSource.synchronize();
+  try {
+    await AppDataSource.initialize();
+    // 仅显式开启 DB_SYNCHRONIZE=true/1 时补表，与应用配置默认 false 保持一致；生产依赖迁移
+    if (process.env.DB_SYNCHRONIZE === 'true' || process.env.DB_SYNCHRONIZE === '1') {
+      await AppDataSource.synchronize();
+    }
+
+    // 顺序有依赖：先初始化菜单，再建角色并授权，最后创建关联角色的用户
+    const insertedMenus = await seedMenus();
+    const { superRole, commonRole } = await seedRoles();
+    await seedUsers(superRole, commonRole);
+    await seedDictionaries();
+    await seedConfigs();
+    await seedJobs();
+    if (insertedMenus > 0) await bumpPermissionVersion();
+
+    console.log('数据库初始化完成。');
+  } finally {
+    // 失败时也要释放连接池，否则进程会挂住不退出
+    if (AppDataSource.isInitialized) await AppDataSource.destroy();
   }
-
-  // 顺序有依赖：先初始化菜单，再建角色并授权，最后创建关联角色的用户
-  const insertedMenus = await seedMenus();
-  const { superRole, commonRole } = await seedRoles();
-  await seedUsers(superRole, commonRole);
-  await seedDictionaries();
-  await seedConfigs();
-  await seedJobs();
-  if (insertedMenus > 0) await bumpPermissionVersion();
-
-  await AppDataSource.destroy();
-  console.log('数据库初始化完成。');
 }
 
 main().catch((error: Error) => {

@@ -4,6 +4,7 @@ import { EXCEL_MAX_IMPORT_FILE_SIZE } from '@/common/excel/excel.types';
 import { toPageResult } from '@/common/dto/page.dto';
 import { BusinessException } from '@/common/exceptions/business.exception';
 import { CacheKey } from '@/common/utils/cache-key';
+import { escapeLikeKeyword } from '@/common/utils/like.util';
 import { RedisService } from '@/redis/redis.service';
 import type { ExcelImportResult } from '@admin/shared';
 import { Injectable } from '@nestjs/common';
@@ -52,7 +53,7 @@ export class DictService {
 
     if (query.keyword) {
       builder.andWhere('(type.name LIKE :keyword OR type.code LIKE :keyword)', {
-        keyword: `%${query.keyword}%`
+        keyword: `%${escapeLikeKeyword(query.keyword)}%`
       });
     }
     if (query.status !== undefined) {
@@ -93,9 +94,11 @@ export class DictService {
     const type = await this.typeRepository.findOne({ where: { id } });
     if (!type) throw BusinessException.notFound('字典类型不存在');
 
-    // 表间无外键，先手工删除该类型下的字典项，避免留下孤儿数据
-    await this.itemRepository.delete({ typeId: id });
-    await this.typeRepository.remove(type);
+    // 表间无外键：在同一事务内删除字典项与类型，避免中途失败留下「类型还在、字典项已删」的不一致状态
+    await this.typeRepository.manager.transaction(async (manager) => {
+      await manager.delete(SysDictItem, { typeId: id });
+      await manager.remove(SysDictType, type);
+    });
     await this.bumpVersion();
     return { success: true };
   }
@@ -141,6 +144,7 @@ export class DictService {
     // 字典项通过 typeId 关联字典类型，创建前先校验父类型存在
     const type = await this.typeRepository.findOne({ where: { id: dto.typeId } });
     if (!type) throw BusinessException.badRequest('字典类型不存在');
+    await this.assertItemValueUnique(dto.typeId, dto.value);
 
     const item = await this.itemRepository.save(this.itemRepository.create(dto));
     await this.bumpVersion();
@@ -151,10 +155,30 @@ export class DictService {
     const item = await this.itemRepository.findOne({ where: { id } });
     if (!item) throw BusinessException.notFound('字典项不存在');
 
+    // 允许改挂到其他类型：先校验目标类型存在，避免产生指向不存在类型的孤儿字典项
+    if (dto.typeId !== undefined && dto.typeId !== item.typeId) {
+      const type = await this.typeRepository.findOne({ where: { id: dto.typeId } });
+      if (!type) throw BusinessException.badRequest('字典类型不存在');
+    }
+    // 类型或键值变化时校验唯一性（与 sys_dict_item 上的唯一索引配合）
+    const nextTypeId = dto.typeId ?? item.typeId;
+    const nextValue = dto.value ?? item.value;
+    if (nextTypeId !== item.typeId || nextValue !== item.value) {
+      await this.assertItemValueUnique(nextTypeId, nextValue, id);
+    }
+
     Object.assign(item, dto);
     const saved = await this.itemRepository.save(item);
     await this.bumpVersion();
     return saved;
+  }
+
+  /** 同一字典类型下键值唯一：excludeId 用于编辑时排除自身 */
+  private async assertItemValueUnique(typeId: number, value: string, excludeId?: number): Promise<void> {
+    const existing = await this.itemRepository.findOne({ where: { typeId, value } });
+    if (existing && existing.id !== excludeId) {
+      throw BusinessException.conflict(`字典值 ${value} 已存在`);
+    }
   }
 
   async removeItem(id: number) {

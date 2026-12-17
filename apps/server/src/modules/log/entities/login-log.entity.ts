@@ -3,6 +3,7 @@ import { BaseEntity } from '@/common/entities/base.entity';
 import { Column, Entity, Index } from 'typeorm';
 
 /** 登录日志：登录成功/失败都记录，用于安全审计 */
+@Index('idx_login_log_created_at', ['createdAt'])
 @Entity('sys_login_log')
 export class SysLoginLog extends BaseEntity {
   @Index()

@@ -2,7 +2,8 @@
 import { BaseEntity } from '@/common/entities/base.entity';
 import { Column, Entity, Index } from 'typeorm';
 
-/** 字典项 */
+/** 字典项：同一字典类型下键值唯一，避免下拉与回显出现歧义 */
+@Index('uk_dict_item_type_value', ['typeId', 'value'], { unique: true })
 @Entity('sys_dict_item')
 export class SysDictItem extends BaseEntity {
   @Index()

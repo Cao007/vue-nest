@@ -3,6 +3,7 @@ import { BaseEntity } from '@/common/entities/base.entity';
 import { Column, Entity, Index } from 'typeorm';
 
 /** 操作日志：由 OperationLogInterceptor 异步写入，不阻塞业务请求 */
+@Index('idx_operation_log_created_at', ['createdAt'])
 @Entity('sys_operation_log')
 export class SysOperationLog extends BaseEntity {
   @Index()

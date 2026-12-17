@@ -132,8 +132,12 @@ export class ExcelService {
     const errors: ExcelImportParseResult['errors'] = [];
     let total = 0;
 
-    for (let rowNumber = 2; rowNumber <= sheet.rowCount; rowNumber++) {
-      const row = sheet.getRow(rowNumber);
+    // 仅遍历工作表中已存在的行：eachRow 不会为空白行创建 Row 对象，
+    // 避免构造「行号极大但几乎为空」的稀疏表时按 rowCount 逐行物化导致内存放大
+    sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+      // 表头行跳过
+      if (rowNumber === 1) return;
+
       const record: Record<string, string> = {};
       let hasValue = false;
       for (const col of columns) {
@@ -143,7 +147,7 @@ export class ExcelService {
         if (text !== '') hasValue = true;
       }
       // 整行为空直接跳过，不占用行数名额
-      if (!hasValue) continue;
+      if (!hasValue) return;
 
       total += 1;
       if (total > maxRows) {
@@ -172,7 +176,7 @@ export class ExcelService {
         }
       }
       if (rowValid) rows.push(record);
-    }
+    });
 
     return { total, rows, errors };
   }

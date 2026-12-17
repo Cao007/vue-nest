@@ -1,5 +1,6 @@
 /** 日志服务：日志异步写入（失败仅告警）、分页查询、清空与按时间清理。 */
 import { toPageResult } from '@/common/dto/page.dto';
+import { escapeLikeKeyword } from '@/common/utils/like.util';
 import { LoginLogQueryDto, OperationLogQueryDto } from './dto/log-query.dto';
 import { SysLoginLog } from './entities/login-log.entity';
 import { SysOperationLog } from './entities/operation-log.entity';
@@ -66,8 +67,12 @@ export class LogService {
       .skip(query.skip)
       .take(query.take);
 
-    if (query.username) builder.andWhere('log.username LIKE :username', { username: `%${query.username}%` });
-    if (query.path) builder.andWhere('log.path LIKE :path', { path: `%${query.path}%` });
+    if (query.username) {
+      builder.andWhere('log.username LIKE :username', { username: `%${escapeLikeKeyword(query.username)}%` });
+    }
+    if (query.path) {
+      builder.andWhere('log.path LIKE :path', { path: `%${escapeLikeKeyword(query.path)}%` });
+    }
     if (query.status !== undefined && query.status !== null && `${query.status}` !== '') {
       builder.andWhere('log.status = :status', { status: Number(query.status) });
     }
@@ -86,7 +91,9 @@ export class LogService {
       .skip(query.skip)
       .take(query.take);
 
-    if (query.username) builder.andWhere('log.username LIKE :username', { username: `%${query.username}%` });
+    if (query.username) {
+      builder.andWhere('log.username LIKE :username', { username: `%${escapeLikeKeyword(query.username)}%` });
+    }
     if (query.status !== undefined && query.status !== null && `${query.status}` !== '') {
       builder.andWhere('log.status = :status', { status: Number(query.status) });
     }

@@ -1,6 +1,7 @@
 /** 定时任务服务：负责调度器注册/注销、启停与入队触发。 */
 import { toPageResult } from '@/common/dto/page.dto';
 import { BusinessException } from '@/common/exceptions/business.exception';
+import { escapeLikeKeyword } from '@/common/utils/like.util';
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -44,7 +45,7 @@ export class JobService implements OnApplicationBootstrap {
 
     if (query.keyword) {
       builder.andWhere('(job.name LIKE :keyword OR job.handler LIKE :keyword)', {
-        keyword: `%${query.keyword}%`
+        keyword: `%${escapeLikeKeyword(query.keyword)}%`
       });
     }
     if (query.status !== undefined) {
@@ -127,7 +128,12 @@ export class JobService implements OnApplicationBootstrap {
     for (const scheduler of schedulers) {
       if (!scheduler.key.startsWith(JOB_SCHEDULER_PREFIX)) continue;
       const jobId = Number(scheduler.key.slice(JOB_SCHEDULER_PREFIX.length));
-      if (!enabledIds.has(jobId)) {
+      if (enabledIds.has(jobId)) continue;
+
+      // 多实例滚动重启时，快照里可能还没有其他实例刚创建的任务；
+      // 因此移除前再查一次数据库，只清理确实已停用或已删除的调度器，避免误删他人刚注册的调度
+      const current = await this.jobRepository.findOne({ where: { id: jobId } });
+      if (!current || current.status !== 1) {
         await this.queue.removeJobScheduler(scheduler.key);
       }
     }

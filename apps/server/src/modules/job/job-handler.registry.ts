@@ -11,6 +11,18 @@ export interface JobHandlerContext {
   params: Record<string, unknown>;
 }
 
+/** 保留天数上限：避免误配超大值或负数（负数会把清理时间点推到未来，等于清空全部日志） */
+const MAX_CLEAN_DAYS = 3650;
+
+/** 解析并校验清理天数参数：缺省用 fallback，其余必须是 1~3650 的整数，否则任务直接失败 */
+function resolveCleanDays(value: unknown, fallback: number): number {
+  const days = value === undefined || value === null || value === '' ? fallback : Number(value);
+  if (!Number.isInteger(days) || days < 1 || days > MAX_CLEAN_DAYS) {
+    throw new Error(`days 参数必须是 1~${MAX_CLEAN_DAYS} 的整数`);
+  }
+  return days;
+}
+
 /** 处理器实现：返回可写入日志的结果文本，抛错视为本次任务执行失败 */
 export type JobHandlerFn = (context: JobHandlerContext) => Promise<string>;
 
@@ -37,14 +49,14 @@ export class JobHandlerRegistry implements OnModuleInit {
     });
 
     this.register('clean-operation-log', async ({ params }) => {
-      const days = Number(params.days ?? 90);
+      const days = resolveCleanDays(params.days, 90);
       const before = dayjs().subtract(days, 'day').toDate();
       const deleted = await this.logService.deleteOperationsBefore(before);
       return `已清理 ${deleted} 条 ${days} 天前的操作日志`;
     });
 
     this.register('clean-login-log', async ({ params }) => {
-      const days = Number(params.days ?? 180);
+      const days = resolveCleanDays(params.days, 180);
       const before = dayjs().subtract(days, 'day').toDate();
       const deleted = await this.logService.deleteLoginsBefore(before);
       return `已清理 ${deleted} 条 ${days} 天前的登录日志`;

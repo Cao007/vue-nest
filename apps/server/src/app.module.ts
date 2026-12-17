@@ -26,6 +26,26 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ScheduleModule } from '@nestjs/schedule';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AdvancedConsoleLogger, type LoggerOptions, type QueryRunner } from 'typeorm';
+
+/**
+ * 关闭 SQL 参数输出的日志器：默认日志会把绑定参数以注释形式拼到 SQL 后面，
+ * 失败语句的密码散列、令牌等敏感值会随之落盘。
+ */
+class NoParamsLogger extends AdvancedConsoleLogger {
+  logQuery(query: string, parameters?: unknown[], queryRunner?: QueryRunner): void {
+    super.logQuery(query, undefined, queryRunner);
+  }
+
+  // 基类签名把 error 声明为 string，运行时 TypeORM 可能传入 Error 对象，这里按基类签名声明即可
+  logQueryError(error: string, query: string, parameters?: unknown[], queryRunner?: QueryRunner): void {
+    super.logQueryError(error, query, undefined, queryRunner);
+  }
+
+  logQuerySlow(time: number, query: string, parameters?: unknown[], queryRunner?: QueryRunner): void {
+    super.logQuerySlow(time, query, undefined, queryRunner);
+  }
+}
 
 /** 应用根模块：基础设施 + 业务模块装配 */
 @Module({
@@ -33,21 +53,26 @@ import { TypeOrmModule } from '@nestjs/typeorm';
     ConfigModule.forRoot({ isGlobal: true, cache: true, load: [configuration] }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        type: 'mysql' as const,
-        host: configService.get<string>('database.host'),
-        port: configService.get<number>('database.port'),
-        username: configService.get<string>('database.username'),
-        password: configService.get<string>('database.password'),
-        database: configService.get<string>('database.database'),
-        charset: 'utf8mb4',
-        timezone: '+08:00',
-        autoLoadEntities: true,
-        // 开发环境自动同步表结构；生产请关闭并使用迁移
-        synchronize: configService.get<boolean>('database.synchronize') ?? false,
-        logging: configService.get<boolean>('database.logging') ? 'all' : ['error'],
-        extra: { connectionLimit: 10 }
-      })
+      useFactory: (configService: ConfigService) => {
+        const logging: LoggerOptions = configService.get<boolean>('database.logging') ? 'all' : ['error'];
+        return {
+          type: 'mysql' as const,
+          host: configService.get<string>('database.host'),
+          port: configService.get<number>('database.port'),
+          username: configService.get<string>('database.username'),
+          password: configService.get<string>('database.password'),
+          database: configService.get<string>('database.database'),
+          charset: 'utf8mb4',
+          timezone: '+08:00',
+          autoLoadEntities: true,
+          // 开发环境自动同步表结构；生产请关闭并使用迁移
+          synchronize: configService.get<boolean>('database.synchronize') ?? false,
+          logging,
+          // 自定义日志器实例必须自行携带 logging 选项（LoggerFactory 不会再注入）
+          logger: new NoParamsLogger(logging),
+          extra: { connectionLimit: 10 }
+        };
+      }
     }),
     // 秘钥在签发/校验时按 token 类型分别传入，这里只做全局注册
     JwtModule.registerAsync({

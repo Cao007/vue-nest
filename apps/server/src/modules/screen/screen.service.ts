@@ -5,6 +5,7 @@
  */
 import { toPageResult } from '@/common/dto/page.dto';
 import { BusinessException } from '@/common/exceptions/business.exception';
+import { escapeLikeKeyword } from '@/common/utils/like.util';
 import { createDefaultScreenConfig, type ScreenConfig } from '@admin/shared';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -41,7 +42,7 @@ export class ScreenService {
 
     if (query.keyword) {
       builder.andWhere('(screen.name LIKE :keyword OR screen.remark LIKE :keyword)', {
-        keyword: `%${query.keyword}%`
+        keyword: `%${escapeLikeKeyword(query.keyword)}%`
       });
     }
 
