@@ -132,6 +132,7 @@ jobs:
       - name: 构建后端
         run: |
           pnpm shared:build
+          pnpm codegen:build
           pnpm --filter @admin/server build
 
       - name: 初始化数据库

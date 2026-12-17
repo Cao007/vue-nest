@@ -2,7 +2,7 @@
 import type { CodegenFieldConfig, CodegenSchema } from '@admin/shared';
 import { pluralizeEntity, toPascalCase } from '../naming';
 import type { RenderedFile } from '../types';
-import { generatedHeader, getDisplayField } from './common';
+import { escapeComment, escapeSingleQuote, generatedHeader, getDisplayField } from './common';
 
 /** 字段在接口返回结构（Item）中的 TypeScript 类型：日期字段经过 JSON 序列化后为字符串 */
 export function itemFieldType(field: CodegenFieldConfig): string {
@@ -196,6 +196,7 @@ function renderView(schema: CodegenSchema): string {
   const hasDict = dictCodes.size > 0;
   const hasDictList = listFields.some((field) => field.dictCode);
   const display = getDisplayField(schema);
+  const safeBusinessName = escapeSingleQuote(schema.businessName);
 
   // ---------- 查询条件 ----------
   const queryItems = queryFields
@@ -716,7 +717,7 @@ async function handleDownloadTemplate(): Promise<void> {
   try {
     await templateExportFile(
       { url: '/${schema.apiPath}/import/template', method: 'get' },
-      '${schema.businessName}导入模板.xlsx'
+      '${safeBusinessName}导入模板.xlsx'
     );
   } catch {
     // 失败提示已由请求拦截器统一处理
@@ -727,7 +728,7 @@ async function handleExport(): Promise<void> {
   try {
     await exportFile(
       { url: '/${schema.apiPath}/export', method: 'post', data: { ...query } },
-      '${schema.businessName}.xlsx'
+      '${safeBusinessName}.xlsx'
     );
     ElMessage.success(t('${p}.exportSuccess'));
   } catch {
@@ -826,7 +827,7 @@ ${formItems}
 </template>
 
 <script setup lang="ts">
-// ${schema.businessName}管理：分页查询与增删改（由代码生成器按 ${schema.tableName} 表结构生成）。
+// ${escapeComment(schema.businessName)}管理：分页查询与增删改（由代码生成器按 ${schema.tableName} 表结构生成）。
 ${sharedTypeImport.length ? `${sharedTypeImport.join('\n')}\n` : ''}${componentImports.join('\n')}
 ${composableImports.join('\n')}
 import {

@@ -18,16 +18,18 @@ WORKDIR /app
 # 先只拷贝 workspace 清单，最大化利用依赖层缓存
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/shared/package.json packages/shared/
+COPY packages/codegen/package.json packages/codegen/
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 
 RUN pnpm install --frozen-lockfile
 
 COPY packages/shared packages/shared
+COPY packages/codegen packages/codegen
 COPY apps/server apps/server
 
-# shared 必须先构建：后端消费其 CJS 产物（packages/shared/dist）
-RUN pnpm shared:build && pnpm --filter @admin/server build
+# shared 与 codegen 必须先构建：后端运行时依赖二者的 dist 产物
+RUN pnpm shared:build && pnpm codegen:build && pnpm --filter @admin/server build
 
 ############################
 # 运行阶段：只保留生产依赖与编译产物
@@ -45,12 +47,14 @@ WORKDIR /app
 # 生产依赖：@admin/server 及其 workspace 依赖（@admin/shared）
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/shared/package.json packages/shared/
+COPY packages/codegen/package.json packages/codegen/
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 
 RUN pnpm install --frozen-lockfile --prod --filter @admin/server... && pnpm store prune
 
 COPY --from=builder /app/packages/shared/dist packages/shared/dist
+COPY --from=builder /app/packages/codegen/dist packages/codegen/dist
 COPY --from=builder /app/apps/server/dist apps/server/dist
 
 # 非 root 运行；uploads 目录供 STORAGE_TYPE=local 时落盘

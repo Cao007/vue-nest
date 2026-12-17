@@ -42,7 +42,7 @@ pnpm dev
 | admin | Admin@123456 | super_admin | 超级管理员，拥有全部权限           |
 | demo  | Demo@123456  | common      | 仅首页与个人中心，用于验证权限隔离 |
 
-> 账号密码可在 `apps/server/.env` 中通过 `SEED_ADMIN_PASSWORD` / `SEED_DEMO_PASSWORD` 覆盖；生产环境务必修改默认密码。
+> 账号密码可在 `apps/server/.env` 中通过 `SEED_ADMIN_PASSWORD` / `SEED_DEMO_PASSWORD` 覆盖。开发环境保留上述默认值以便本地联调；生产环境首次初始化必须显式配置强度至少 12 位的 `SEED_ADMIN_PASSWORD`，且不会创建 `demo` 演示账号。
 
 ## 环境变量
 

@@ -44,11 +44,19 @@ export class MenuService {
     const merged = { ...menu, ...dto };
     this.validateFields(nextType, merged);
 
-    // 调整父级时需校验父节点存在且不会形成环
+    // 调整父级时需校验父节点存在且不会形成环；parentId 为 0 表示顶级节点，跳过父节点校验
     if (dto.parentId !== undefined) {
       if (dto.parentId === id) throw BusinessException.business('父级菜单不能是自己');
-      await this.assertParentExists(dto.parentId);
-      await this.assertNoCycle(id, dto.parentId);
+      if (dto.parentId !== 0) {
+        await this.assertParentExists(dto.parentId);
+        await this.assertNoCycle(id, dto.parentId);
+      }
+    }
+
+    // 改为按钮前必须保证没有子节点，否则子树会悬挂在按钮下
+    if (nextType === 'button') {
+      const childCount = await this.menuRepository.count({ where: { parentId: id } });
+      if (childCount > 0) throw BusinessException.business('存在子级菜单，不能修改为按钮类型');
     }
 
     Object.assign(menu, dto);

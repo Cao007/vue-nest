@@ -51,7 +51,16 @@ async function bootstrap(): Promise<void> {
     exposedHeaders: ['Content-Disposition']
   });
   // 本地上传文件的静态访问：/uploads/2026/01/xxx.png
-  app.useStaticAssets(uploadDir, { prefix: '/uploads/' });
+  // 禁止目录索引与点文件，并附加 nosniff + CSP 沙箱，避免上传文件被当作脚本执行
+  app.useStaticAssets(uploadDir, {
+    prefix: '/uploads/',
+    index: false,
+    dotfiles: 'deny',
+    setHeaders: (res) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    }
+  });
   app.enableShutdownHooks();
 
   app.useGlobalPipes(

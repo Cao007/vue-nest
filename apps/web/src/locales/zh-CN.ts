@@ -290,6 +290,7 @@ export default {
     confirmPasswordPlaceholder: '再次输入新密码',
     submit: '保存修改',
     avatarTooLarge: '头像不能超过 2MB',
+    avatarTypeInvalid: '头像仅支持 PNG、JPG、GIF、WEBP 图片',
     avatarUpdated: '头像已更新',
     oldPasswordRequired: '请输入原密码',
     newPasswordRequired: '请输入新密码',

@@ -56,12 +56,15 @@ export class UserService {
     return this.toVO(user);
   }
 
-  async create(dto: CreateUserDto) {
+  async create(dto: CreateUserDto, operatorId: number) {
     const exists = await this.userRepository.exists({ where: { username: dto.username } });
     if (exists) throw BusinessException.conflict(`账号 ${dto.username} 已存在`);
 
     const { roleIds, password, ...rest } = dto;
     const roles = await this.resolveRoles(roleIds);
+    if (roles.some((role) => role.code === SUPER_ADMIN_ROLE)) {
+      await this.assertOperatorSuperAdmin(operatorId, '只有超级管理员可以分配超级管理员角色');
+    }
     const user = this.userRepository.create({
       ...rest,
       password: await hashPassword(password),
@@ -74,22 +77,32 @@ export class UserService {
     return this.toVO(created as SysUser);
   }
 
-  async update(id: number, dto: UpdateUserDto) {
-    const user = await this.userRepository.findOne({ where: { id } });
+  async update(id: number, dto: UpdateUserDto, operatorId: number) {
+    const user = await this.userRepository.findOne({ where: { id }, relations: { roles: true } });
     if (!user) throw BusinessException.notFound('用户不存在');
 
-    const { roleIds, ...rest } = dto;
-    if (rest.username && rest.username !== user.username) {
-      const exists = await this.userRepository.exists({ where: { username: rest.username } });
-      if (exists) throw BusinessException.conflict(`账号 ${rest.username} 已存在`);
+    const { username, status, ...rest } = dto;
+    if (this.isProtectedAccount(user)) {
+      await this.assertCanManageProtected(operatorId, user);
+      if (username && username !== user.username) {
+        throw BusinessException.business('内置管理员或超级管理员账号不可修改登录账号');
+      }
+      if (status === 0) {
+        throw BusinessException.business('内置管理员或超级管理员账号不可禁用');
+      }
     }
-    if (roleIds !== undefined) {
-      user.roles = await this.resolveRoles(roleIds);
+    if (username && username !== user.username) {
+      const exists = await this.userRepository.exists({ where: { username } });
+      if (exists) throw BusinessException.conflict(`账号 ${username} 已存在`);
     }
-    Object.assign(user, rest);
+    Object.assign(user, {
+      ...rest,
+      ...(username !== undefined ? { username } : {}),
+      ...(status !== undefined ? { status } : {})
+    });
     await this.userRepository.save(user);
     // 禁用账号后立即清除会话，避免已签发的 accessToken 在有效期内继续访问
-    if (rest.status === 0) {
+    if (status === 0) {
       await this.redisService.del(CacheKey.session(id));
     }
     await this.permissionService.bumpVersion();
@@ -119,9 +132,12 @@ export class UserService {
     return { success: true };
   }
 
-  async resetPassword(id: number, password: string) {
-    const user = await this.userRepository.findOne({ where: { id } });
+  async resetPassword(id: number, password: string, operatorId: number) {
+    const user = await this.userRepository.findOne({ where: { id }, relations: { roles: true } });
     if (!user) throw BusinessException.notFound('用户不存在');
+    if (this.isProtectedAccount(user)) {
+      await this.assertCanManageProtected(operatorId, user);
+    }
 
     await this.userRepository.update(id, { password: await hashPassword(password) });
     // 重置密码后让该用户已登录的会话立即失效
@@ -129,14 +145,67 @@ export class UserService {
     return { success: true };
   }
 
-  async assignRoles(id: number, dto: AssignRolesDto) {
+  async assignRoles(id: number, dto: AssignRolesDto, operatorId: number) {
     const user = await this.userRepository.findOne({ where: { id }, relations: { roles: true } });
     if (!user) throw BusinessException.notFound('用户不存在');
 
-    user.roles = await this.resolveRoles(dto.roleIds);
+    const operatorIsSuperAdmin = await this.isOperatorSuperAdmin(operatorId);
+    const targetIsProtected = this.isProtectedAccount(user);
+    if (targetIsProtected && !operatorIsSuperAdmin) {
+      throw BusinessException.business('无权操作内置管理员或超级管理员账号');
+    }
+
+    const roles = await this.resolveRoles(dto.roleIds);
+    const grantsSuperAdmin = roles.some((role) => role.code === SUPER_ADMIN_ROLE);
+    if (grantsSuperAdmin && !operatorIsSuperAdmin) {
+      throw BusinessException.business('只有超级管理员可以分配超级管理员角色');
+    }
+
+    const targetWasSuperAdmin = (user.roles ?? []).some((role) => role.code === SUPER_ADMIN_ROLE);
+    if (targetWasSuperAdmin && !grantsSuperAdmin) {
+      if (user.username === 'admin') {
+        throw BusinessException.business('内置管理员账号必须保留超级管理员角色');
+      }
+      const activeSuperAdmins = await this.countActiveSuperAdmins();
+      if (activeSuperAdmins <= 1) {
+        throw BusinessException.business('系统至少保留一个启用的超级管理员账号');
+      }
+    }
+
+    user.roles = roles;
     await this.userRepository.save(user);
     await this.permissionService.bumpVersion();
     return { success: true };
+  }
+
+  /** 内置 admin 与拥有超级管理员角色的账号受保护，仅超级管理员可管理 */
+  private isProtectedAccount(user: SysUser): boolean {
+    return user.username === 'admin' || (user.roles ?? []).some((role) => role.code === SUPER_ADMIN_ROLE);
+  }
+
+  private async isOperatorSuperAdmin(operatorId: number): Promise<boolean> {
+    const access = await this.permissionService.getUserAccess(operatorId);
+    return access.isSuperAdmin;
+  }
+
+  private async assertOperatorSuperAdmin(operatorId: number, message: string): Promise<void> {
+    if (!(await this.isOperatorSuperAdmin(operatorId))) {
+      throw BusinessException.business(message);
+    }
+  }
+
+  private async assertCanManageProtected(operatorId: number, target: SysUser): Promise<void> {
+    if (!this.isProtectedAccount(target)) return;
+    await this.assertOperatorSuperAdmin(operatorId, '无权操作内置管理员或超级管理员账号');
+  }
+
+  private async countActiveSuperAdmins(): Promise<number> {
+    return this.userRepository
+      .createQueryBuilder('user')
+      .innerJoin('user.roles', 'role')
+      .where('role.code = :code', { code: SUPER_ADMIN_ROLE })
+      .andWhere('user.status = 1')
+      .getCount();
   }
 
   /** 按 ID 解析角色实体；数量不一致说明有不存在或重复的 ID，直接拒绝 */

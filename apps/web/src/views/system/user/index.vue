@@ -45,13 +45,13 @@
       </template>
       <template #status="{ row }">
         <!-- el-table 会用空 row 预渲染列插槽，此处跳过，避免开关拿到 undefined 报错 -->
-        <!-- 内置 admin 账号不允许通过行内开关禁用 -->
+        <!-- 内置 admin 与超管账号不允许通过行内开关禁用 -->
         <el-switch
           v-if="row?.status !== undefined"
           v-model="row.status"
           :active-value="1"
           :inactive-value="0"
-          :disabled="row.username === 'admin'"
+          :disabled="isProtectedUser(row as UserItem)"
           @change="handleStatusChange(row as UserItem)"
         />
       </template>
@@ -78,12 +78,12 @@
         >
           {{ t('system.user.resetPassword') }}
         </el-button>
-        <!-- 禁止删除内置 admin 与当前登录账号自身 -->
+        <!-- 禁止删除内置 admin、超管账号与当前登录账号自身 -->
         <el-button
           v-perms="'system:user:delete'"
           link
           type="danger"
-          :disabled="row.username === 'admin' || row.id === userStore.profile?.user.id"
+          :disabled="isProtectedUser(row as UserItem) || row.id === userStore.profile?.user.id"
           @click="handleDelete(row as UserItem)"
         >
           {{ t('common.delete') }}
@@ -119,7 +119,7 @@
         <el-form-item :label="t('system.user.nickname')" prop="nickname">
           <el-input v-model="form.nickname" :placeholder="t('system.user.nicknamePlaceholder')" />
         </el-form-item>
-        <el-form-item :label="t('system.user.roles')" prop="roleIds">
+        <el-form-item v-if="!editingId" :label="t('system.user.roles')" prop="roleIds">
           <el-select
             v-model="form.roleIds"
             multiple
@@ -136,7 +136,7 @@
           <el-input v-model="form.phone" :placeholder="t('common.optional')" />
         </el-form-item>
         <el-form-item :label="t('common.status')">
-          <el-radio-group v-model="form.status">
+          <el-radio-group v-model="form.status" :disabled="editingProtected">
             <el-radio :value="1">{{ t('common.enabled') }}</el-radio>
             <el-radio :value="0">{{ t('common.disabled') }}</el-radio>
           </el-radio-group>
@@ -265,6 +265,7 @@ const query = reactive({
 const dialogVisible = ref(false);
 const submitting = ref(false);
 const editingId = ref<number | null>(null);
+const editingProtected = ref(false);
 const formRef = ref<FormInstance>();
 
 const form = reactive({
@@ -354,14 +355,21 @@ function resetForm(): void {
   });
 }
 
+/** 内置 admin 与拥有超级管理员角色的账号：禁用、删除与登录账号变更受后端保护 */
+function isProtectedUser(row: UserItem): boolean {
+  return row.username === 'admin' || (row.roles ?? []).some((role) => role.code === 'super_admin');
+}
+
 function openCreate(): void {
   editingId.value = null;
+  editingProtected.value = false;
   resetForm();
   dialogVisible.value = true;
 }
 
 function openEdit(row: UserItem): void {
   editingId.value = row.id;
+  editingProtected.value = isProtectedUser(row);
   Object.assign(form, {
     username: row.username,
     password: '',
@@ -369,8 +377,7 @@ function openEdit(row: UserItem): void {
     email: row.email,
     phone: row.phone,
     status: row.status,
-    remark: row.remark,
-    roleIds: row.roles?.map((role) => role.id) ?? []
+    remark: row.remark
   });
   dialogVisible.value = true;
 }
@@ -390,8 +397,7 @@ async function handleSubmit(): Promise<void> {
         email: form.email,
         phone: form.phone,
         status: form.status,
-        remark: form.remark,
-        roleIds: form.roleIds
+        remark: form.remark
       });
       ElMessage.success(t('common.updateSuccess'));
     } else {

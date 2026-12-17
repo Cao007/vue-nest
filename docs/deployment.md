@@ -34,26 +34,28 @@ cp deploy/.env.prod.example deploy/.env.prod
 
 逐项替换 `deploy/.env.prod` 中所有 `CHANGE_ME_*` 占位符（可用 `openssl rand -hex 32` 生成密钥）：
 
-| 配置项                                     | 要求                                                           |
-| ------------------------------------------ | -------------------------------------------------------------- |
-| `MYSQL_ROOT_PASSWORD` / `DB_PASSWORD`      | 两者必须完全一致                                               |
-| `REDIS_PASSWORD`                           | 强密码                                                         |
-| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | 两者不同，长度至少 32 位                                       |
-| `DB_SYNCHRONIZE`                           | 必须为 `false`，表结构由迁移维护                               |
-| `SWAGGER_ENABLED`                          | 必须为 `false`，避免接口文档外泄                               |
-| `CAPTCHA_ENABLED`                          | 生产建议 `true`                                                |
-| `STORAGE_TYPE`                             | `local` 写 uploads 卷；`oss` 走 RustFS（默认模板为 `oss`）     |
-| `OSS_ACCESS_KEY` / `OSS_SECRET_KEY`        | 需与 `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY` 保持一致        |
-| `OSS_PUBLIC_URL`                           | `oss` 模式填浏览器可达的公网域名或 CDN；`local` 模式请置为空值 |
-| `RUSTFS_CONSOLE_ENABLE`                    | `true` 开启控制台（仅经 SSH 隧道访问）                         |
-| `SEED_ADMIN_PASSWORD`（可选，默认被注释）  | 首次初始化时指定超管密码，默认 `Admin@123456`，生产务必修改    |
+| 配置项                                     | 要求                                                          |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| `CORS_ORIGIN`                              | 必填且不能为 `*`，填写前端实际访问域名（多个用逗号分隔）      |
+| `MYSQL_ROOT_PASSWORD` / `DB_PASSWORD`      | 两者必须完全一致，且不能使用弱口令/示例口令                   |
+| `REDIS_PASSWORD`                           | 必填强密码                                                    |
+| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | 两者不同，长度至少 32 位，且不能使用示例/默认密钥             |
+| `DB_SYNCHRONIZE`                           | 必须为 `false`，表结构由迁移维护                              |
+| `SWAGGER_ENABLED`                          | 必须为 `false`，避免接口文档外泄                              |
+| `CAPTCHA_ENABLED`                          | 生产建议 `true`                                               |
+| `STORAGE_TYPE`                             | `local` 写 uploads 卷；`oss` 走 RustFS（默认模板为 `oss`）    |
+| `OSS_ACCESS_KEY` / `OSS_SECRET_KEY`        | 需与 `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY` 保持一致       |
+| `OSS_PUBLIC_URL`                           | `oss` 模式填浏览器可达的公网域名或 CDN，禁止本机/内部服务地址 |
+| `OSS_PUBLIC_READ`                          | 默认 `false`；仅需公开读对象时显式开启                        |
+| `RUSTFS_CONSOLE_ENABLE`                    | `true` 开启控制台（仅经 SSH 隧道访问）                        |
+| `SEED_ADMIN_PASSWORD`                      | 必填，首次初始化超管账号的强密码（至少 12 位，禁止默认密码）  |
 
 注意事项：
 
 - 文件中不要留行尾注释，值也不要带引号（`docker env_file` 按字面量读取）。
 - `STORAGE_TYPE=local` 时，即使 OSS 配置不生效，`OSS_PUBLIC_URL` 也必须清空——否则占位符校验会因为其仍含 `CHANGE_ME_` 而拦截部署。
 - `OSS_ENDPOINT` 在集群内使用服务名 `http://rustfs:9000`；`OSS_PUBLIC_URL` 必须是浏览器可访问的地址，否则前端拿到的图片地址会指向内部服务名。
-- `SEED_ADMIN_PASSWORD` 默认被注释但保留了 `CHANGE_ME_` 文本，注释行会被 `deploy.sh` 跳过校验；如需启用则替换为真实密码。
+- `deploy.sh` 会在启动前校验占位符、弱口令、JWT 密钥长度与差异、`DB_SYNCHRONIZE`/`SWAGGER_ENABLED`、`CORS_ORIGIN`、`SEED_ADMIN_PASSWORD` 及 `OSS_PUBLIC_URL` 等关键项，任一项不合规会直接中止部署。
 
 ## 启动与验证
 
@@ -66,7 +68,7 @@ SKIP_BUILD=1 bash scripts/deploy.sh   # 镜像已构建过，仅启动
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-脚本只校验非注释行中是否残留 `CHANGE_ME_*`。首次构建耗时较长，启动后确认容器状态与健康检查：
+脚本会在启动前校验非注释行中的占位符与关键安全配置。首次构建耗时较长，启动后确认容器状态与健康检查：
 
 ```bash
 docker compose -f docker-compose.prod.yml ps
@@ -83,7 +85,7 @@ curl -sf http://127.0.0.1/api/health
 docker compose -f docker-compose.prod.yml exec server node dist/database/seed.js
 ```
 
-默认账号见 [开发指南](./development.md#首次启动)，上线前请修改默认密码。若需指定超管初始密码，可在 `deploy/.env.prod` 中设置 `SEED_ADMIN_PASSWORD` 后重建容器再执行上述命令。
+生产环境初始化会使用 `deploy/.env.prod` 中配置的 `SEED_ADMIN_PASSWORD` 创建 `admin` 账号，且不会创建 `demo` 演示账号；请确认该变量已设置为强密码并妥善保管。
 
 ## 域名与 HTTPS
 

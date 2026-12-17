@@ -35,7 +35,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
         const body = payload as { message?: string | string[] };
         message = Array.isArray(body.message) ? body.message.join('；') : body.message || exception.message;
       }
-      code = this.mapHttpStatusToCode(status);
+      // 文件超出 Multer 限制时 Nest 会先转成 413 PayloadTooLargeException，这里统一收敛为 400
+      if (status === HttpStatus.PAYLOAD_TOO_LARGE) {
+        status = HttpStatus.BAD_REQUEST;
+        code = BusinessCode.BAD_REQUEST;
+        message = '文件大小超过限制';
+      } else {
+        code = this.mapHttpStatusToCode(status);
+      }
+    } else if (exception instanceof Error && exception.name === 'MulterError') {
+      // 上传大小/字段/文件数超出限制统一转 400，避免落入 500
+      const multerCode = (exception as Error & { code?: string }).code;
+      status = HttpStatus.BAD_REQUEST;
+      code = BusinessCode.BAD_REQUEST;
+      message = multerCode === 'LIMIT_FILE_SIZE' ? '文件大小超过限制' : '文件上传参数不合法';
     } else if (exception instanceof QueryFailedError) {
       // SQL 细节只写日志，响应里返回通用提示，避免泄漏表结构
       this.logger.error(`数据库操作失败：${(exception as Error).message}`);

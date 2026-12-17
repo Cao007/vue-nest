@@ -1,6 +1,6 @@
 /** 认证接口入参 DTO：登录（验证码字段在开启验证码时必填）、刷新令牌、改密、更新头像 */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class LoginDto {
   @ApiProperty({ description: '登录账号', example: 'admin' })
@@ -51,5 +51,6 @@ export class UpdateProfileDto {
   @IsString()
   @IsNotEmpty({ message: '头像地址不能为空' })
   @MaxLength(500, { message: '头像地址过长' })
+  @Matches(/^(?:\/uploads\/|https?:\/\/)\S+$/, { message: '头像地址格式不正确' })
   avatar: string;
 }

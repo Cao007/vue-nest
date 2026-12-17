@@ -293,6 +293,7 @@ const enUS: MessageSchema = {
     confirmPasswordPlaceholder: 'Enter new password again',
     submit: 'Save Changes',
     avatarTooLarge: 'Avatar must not exceed 2MB',
+    avatarTypeInvalid: 'Avatar only supports PNG, JPG, GIF or WEBP images',
     avatarUpdated: 'Avatar updated',
     oldPasswordRequired: 'Please enter current password',
     newPasswordRequired: 'Please enter new password',

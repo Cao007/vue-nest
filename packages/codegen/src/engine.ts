@@ -45,8 +45,47 @@ const NAME_PATTERNS = {
   apiPath: /^[a-z][a-z0-9-]*(?:\/[a-z][a-z0-9-]*)+$/,
   routePath: /^\/[a-z][a-z0-9/-]*$/,
   fieldName: /^[a-z][A-Za-z0-9]*$/,
-  columnName: /^[a-z][a-z0-9_]*$/
+  columnName: /^[a-z][a-z0-9_]*$/,
+  businessName: /^[^\u0000-\u001f\u007f\u2028\u2029'"`\\]+$/,
+  enumValue: /^(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")(?:\s*,\s*(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"))*$/
 };
+
+const ALLOWED_TS_TYPES = new Set(['string', 'number', 'boolean', 'Date']);
+const ALLOWED_COMPONENTS = new Set(['input', 'textarea', 'number', 'switch', 'datetime']);
+const COLUMN_TYPE_BASES = new Set([
+  'varchar',
+  'char',
+  'text',
+  'tinytext',
+  'mediumtext',
+  'longtext',
+  'json',
+  'date',
+  'datetime',
+  'timestamp',
+  'time',
+  'decimal',
+  'numeric',
+  'double',
+  'float',
+  'tinyint',
+  'smallint',
+  'mediumint',
+  'int',
+  'integer',
+  'bigint',
+  'enum',
+  'set',
+  'blob',
+  'tinyblob',
+  'mediumblob',
+  'longblob',
+  'binary',
+  'varbinary',
+  'bit',
+  'year'
+]);
+const FOREIGN_KEY_TYPES = new Set(['tinyint', 'smallint', 'mediumint', 'int', 'integer', 'bigint']);
 
 /** 向上查找 pnpm-workspace.yaml 定位仓库根目录 */
 export function resolveWorkspaceRoot(startDir = process.cwd()): string {
@@ -64,11 +103,69 @@ function checkPattern(label: string, value: string, pattern: RegExp): void {
   if (!value || !pattern.test(value)) throw new Error(`${label}不合法：${value || '(空)'}`);
 }
 
+/** 业务名用于菜单、注释与生成文案：限制长度并排除换行、引号、反斜杠等可破坏源码的字符 */
+function validateBusinessName(label: string, value: string, maxLength: number, required = true): void {
+  if (!value) {
+    if (required) throw new Error(`${label}不能为空`);
+    return;
+  }
+  if (typeof value !== 'string' || value.length > maxLength || !NAME_PATTERNS.businessName.test(value)) {
+    throw new Error(`${label}不合法：${String(value).slice(0, 64)}`);
+  }
+}
+
+/** 校验 MySQL 列类型片段，避免任意文本进入生成的装饰器选项 */
+function validateColumnType(field: CodegenFieldConfig): void {
+  if (typeof field.columnType !== 'string') {
+    throw new Error(`列类型不合法：${field.name}`);
+  }
+  const match = field.columnType
+    .trim()
+    .toLowerCase()
+    .match(/^([a-z]+)(?:\(([^)]*)\))?(?:\s+unsigned)?$/);
+  const base = match?.[1];
+  if (!base || !COLUMN_TYPE_BASES.has(base)) {
+    throw new Error(`列类型不合法：${field.name}（${field.columnType}）`);
+  }
+  const args = match?.[2];
+  if (args === undefined) return;
+  const trimmed = args.trim();
+  if (base === 'enum' || base === 'set') {
+    if (!NAME_PATTERNS.enumValue.test(trimmed)) {
+      throw new Error(`枚举列类型不合法：${field.name}（${field.columnType}）`);
+    }
+    return;
+  }
+  if (!/^\d+(?:\s*,\s*\d+)?$/.test(trimmed)) {
+    throw new Error(`列长度/精度不合法：${field.name}（${field.columnType}）`);
+  }
+}
+
 function validateFieldConfig(field: CodegenFieldConfig, fieldNames: Set<string>): void {
   checkPattern(`字段名 ${field.name}`, field.name, NAME_PATTERNS.fieldName);
   checkPattern(`列名 ${field.columnName}`, field.columnName, NAME_PATTERNS.columnName);
   if (fieldNames.has(field.name)) throw new Error(`字段名重复：${field.name}`);
   fieldNames.add(field.name);
+  if (!ALLOWED_TS_TYPES.has(field.tsType)) throw new Error(`字段类型不合法：${field.name}`);
+  if (!ALLOWED_COMPONENTS.has(field.component)) throw new Error(`表单组件不合法：${field.name}`);
+  if (typeof field.label !== 'string' || !field.label) throw new Error(`字段标签不能为空：${field.name}`);
+  if (field.labelEn !== undefined && typeof field.labelEn !== 'string') {
+    throw new Error(`英文字段标签不合法：${field.name}`);
+  }
+  if (
+    field.maxLength !== undefined &&
+    field.maxLength !== null &&
+    (!Number.isInteger(field.maxLength) || field.maxLength < 1 || field.maxLength > 65535)
+  ) {
+    throw new Error(`字段最大长度不合法：${field.name}`);
+  }
+  validateColumnType(field);
+  if (field.defaultValue !== undefined && field.defaultValue !== null) {
+    if (typeof field.defaultValue !== 'string') throw new Error(`默认值必须为字符串：${field.name}`);
+    if (field.tsType === 'number' && !/^-?\d+(?:\.\d+)?$/.test(field.defaultValue.trim())) {
+      throw new Error(`数字字段默认值不合法：${field.name}`);
+    }
+  }
   if (field.dictCode) {
     checkPattern(`字典编码 ${field.name}`, field.dictCode, /^[a-z][a-z0-9_-]*$/);
   }
@@ -88,7 +185,16 @@ export function assertValidSchema(schema: CodegenSchema): void {
   check('实体类名', schema.entityName, NAME_PATTERNS.entityName);
   check('接口路径', schema.apiPath, NAME_PATTERNS.apiPath);
   check('路由地址', schema.routePath, NAME_PATTERNS.routePath);
-  if (!schema.businessName) throw new Error('业务名不能为空');
+  validateBusinessName('业务名', schema.businessName, 64);
+  validateBusinessName('英文业务名', schema.businessNameEn, 128, false);
+  if (schema.parentMenuPath) check('上级菜单路径', schema.parentMenuPath, NAME_PATTERNS.routePath);
+  if (schema.parentMenuName) validateBusinessName('上级菜单名称', schema.parentMenuName, 64, false);
+  if (schema.menuIcon && !/^[A-Za-z][A-Za-z0-9]*$/.test(schema.menuIcon)) {
+    throw new Error(`菜单图标不合法：${schema.menuIcon}`);
+  }
+  if (!Number.isInteger(schema.menuSort) || schema.menuSort < 0) {
+    throw new Error(`菜单排序不合法：${String(schema.menuSort)}`);
+  }
   if (!Array.isArray(schema.fields) || schema.fields.length === 0) throw new Error('字段列表不能为空');
   const fieldNames = new Set<string>();
   for (const field of schema.fields) validateFieldConfig(field, fieldNames);
@@ -117,8 +223,12 @@ export function assertValidSchema(schema: CodegenSchema): void {
       check('子表实体类名', child.entityName, NAME_PATTERNS.entityName);
       check('子表外键字段', child.foreignKey, NAME_PATTERNS.fieldName);
       check('子表外键列', child.foreignKeyColumn, NAME_PATTERNS.columnName);
-      check('子表外键类型', child.foreignKeyType || 'int', /^[a-z]+$/);
-      if (!child.businessName) throw new Error(`子表业务名不能为空：${child.tableName}`);
+      const foreignKeyType = child.foreignKeyType || 'int';
+      if (!FOREIGN_KEY_TYPES.has(foreignKeyType)) {
+        throw new Error(`子表外键类型不合法：${foreignKeyType}`);
+      }
+      validateBusinessName(`子表业务名（${child.tableName}）`, child.businessName, 64);
+      validateBusinessName(`子表英文业务名（${child.tableName}）`, child.businessNameEn, 128, false);
       if (child.tableName === schema.tableName) throw new Error('子表不能与主表为同一张表');
       if (child.resourceName === schema.resourceName)
         throw new Error(`子表资源标识不能与主表相同：${child.resourceName}`);

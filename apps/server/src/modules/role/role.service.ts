@@ -60,9 +60,14 @@ export class RoleService {
     const role = await this.roleRepository.findOne({ where: { id } });
     if (!role) throw BusinessException.notFound('角色不存在');
 
-    // super_admin 编码是超管判定依据（PermissionService 按 code 识别），禁止改名
-    if (role.code === SUPER_ADMIN_ROLE && dto.code && dto.code !== role.code) {
-      throw BusinessException.business('内置超级管理员角色编码不可修改');
+    // super_admin 编码是超管判定依据（PermissionService 按 code 识别），禁止改名或禁用
+    if (role.code === SUPER_ADMIN_ROLE) {
+      if (dto.code && dto.code !== role.code) {
+        throw BusinessException.business('内置超级管理员角色编码不可修改');
+      }
+      if (dto.status !== undefined && dto.status !== 1) {
+        throw BusinessException.business('内置超级管理员角色不可禁用');
+      }
     }
     if (dto.code && dto.code !== role.code) {
       const exists = await this.roleRepository.exists({ where: { code: dto.code } });

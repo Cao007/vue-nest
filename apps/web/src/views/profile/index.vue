@@ -125,10 +125,16 @@ const form = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' })
 
 /** 头像上限比通用上传更严格，避免大图拖慢首屏 */
 const AVATAR_MAX_SIZE = 2 * 1024 * 1024;
+const AVATAR_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+const AVATAR_EXTENSION_RE = /\.(png|jpe?g|gif|webp)$/i;
 
-/** 自定义 el-upload 上传逻辑：先传文件拿到 URL，再写回用户资料并刷新 store */
+/** 自定义 el-upload 上传逻辑：先校验类型与大小，再传文件拿到 URL，最后写回用户资料并刷新 store */
 async function handleAvatarUpload(options: UploadRequestOptions): Promise<void> {
   const file = options.file;
+  if (!AVATAR_MIME_TYPES.has(file.type) || !AVATAR_EXTENSION_RE.test(file.name)) {
+    ElMessage.warning(t('profile.avatarTypeInvalid'));
+    return;
+  }
   if (file.size > AVATAR_MAX_SIZE) {
     ElMessage.warning(t('profile.avatarTooLarge'));
     return;

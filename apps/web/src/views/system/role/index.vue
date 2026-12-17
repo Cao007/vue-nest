@@ -44,6 +44,7 @@
           v-model="row.status"
           :active-value="1"
           :inactive-value="0"
+          :disabled="row.code === 'super_admin'"
           @change="handleStatusChange(row as RoleItem)"
         />
       </template>
@@ -92,7 +93,7 @@
           <el-input-number v-model="form.sort" :min="0" :max="9999" controls-position="right" />
         </el-form-item>
         <el-form-item :label="t('common.status')">
-          <el-radio-group v-model="form.status">
+          <el-radio-group v-model="form.status" :disabled="form.code === 'super_admin'">
             <el-radio :value="1">{{ t('common.enabled') }}</el-radio>
             <el-radio :value="0">{{ t('common.disabled') }}</el-radio>
           </el-radio-group>
@@ -318,6 +319,20 @@ async function handleStatusChange(row: RoleItem): Promise<void> {
   }
 }
 
+/** 只收集叶子节点 ID：el-tree 默认级联，直接回显父节点会误把所有子权限一并勾选 */
+function collectCheckedLeafIds(nodes: MenuItem[], checkedIds: Set<number>): number[] {
+  const result: number[] = [];
+  for (const node of nodes) {
+    const children = node.children ?? [];
+    if (children.length > 0) {
+      result.push(...collectCheckedLeafIds(children, checkedIds));
+    } else if (checkedIds.has(node.id)) {
+      result.push(node.id);
+    }
+  }
+  return result;
+}
+
 /** 打开权限分配抽屉：菜单树全局只请求一次，再回显当前角色已有的菜单权限 */
 async function openAssignMenu(row: RoleItem): Promise<void> {
   currentRow.value = row;
@@ -328,7 +343,7 @@ async function openAssignMenu(row: RoleItem): Promise<void> {
     if (!menuTree.value.length) menuTree.value = await getMenuTree();
     const checkedIds = await getRoleMenuIds(row.id);
     await nextTick();
-    menuTreeRef.value?.setCheckedKeys(checkedIds);
+    menuTreeRef.value?.setCheckedKeys(collectCheckedLeafIds(menuTree.value, new Set(checkedIds)));
   } finally {
     menuLoading.value = false;
   }

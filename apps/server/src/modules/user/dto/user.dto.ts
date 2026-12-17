@@ -85,7 +85,7 @@ export class CreateUserDto {
   roleIds?: number[];
 }
 
-export class UpdateUserDto extends PartialType(OmitType(CreateUserDto, ['password'] as const)) {}
+export class UpdateUserDto extends PartialType(OmitType(CreateUserDto, ['password', 'roleIds'] as const)) {}
 
 export class ResetPasswordDto {
   @ApiProperty({ description: '新密码' })

@@ -68,6 +68,7 @@ export class CodegenFieldDto {
   @ApiProperty({ description: 'MySQL 完整列类型，如 varchar(64)' })
   @IsString()
   @MaxLength(128)
+  @Matches(/^[a-z]+(?:\([^)]*\))?(?:\s+unsigned)?$/i, { message: '列类型格式不正确' })
   columnType: string;
 
   @ApiProperty({ description: '实体属性名（小驼峰）' })
@@ -164,11 +165,13 @@ export class CodegenChildDto {
   @IsString()
   @IsNotEmpty({ message: '子表业务名不能为空' })
   @MaxLength(64)
+  @Matches(/^[^\u0000-\u001f\u007f\u2028\u2029'"`\\]+$/, { message: '子表业务名包含非法字符' })
   businessName: string;
 
   @ApiProperty({ description: '子表英文业务名' })
   @IsString()
   @MaxLength(128)
+  @Matches(/^[^\u0000-\u001f\u007f\u2028\u2029'"`\\]*$/, { message: '子表英文业务名包含非法字符' })
   businessNameEn: string;
 
   @ApiProperty({ description: '外键属性名（小驼峰）' })
@@ -225,11 +228,13 @@ export class CodegenSchemaDto {
   @IsString()
   @IsNotEmpty({ message: '业务名不能为空' })
   @MaxLength(64)
+  @Matches(/^[^\u0000-\u001f\u007f\u2028\u2029'"`\\]+$/, { message: '业务名包含非法字符' })
   businessName: string;
 
   @ApiProperty({ description: '英文业务名' })
   @IsString()
   @MaxLength(128)
+  @Matches(/^[^\u0000-\u001f\u007f\u2028\u2029'"`\\]*$/, { message: '英文业务名包含非法字符' })
   businessNameEn: string;
 
   @ApiProperty({ description: '接口路径前缀，如 business/products' })

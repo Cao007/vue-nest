@@ -25,7 +25,7 @@
     </div>
 
     <div class="dashboard-grid">
-      <div class="page-card">
+      <div v-if="canViewLogs" class="page-card">
         <div class="table-toolbar">
           <span class="page-title" style="margin: 0">{{ t('dashboard.recentLogins') }}</span>
         </div>
@@ -95,6 +95,7 @@ const overview = ref<OverviewStats>({
   onlineCount: 0
 });
 const recentLogins = ref<LoginLogItem[]>([]);
+const canViewLogs = computed(() => permissionStore.hasPermission('system:log:list'));
 const trendDays = ref(7);
 const trend = ref<TrendPoint[]>([]);
 
@@ -220,8 +221,11 @@ watch([locale, () => appStore.dark], () => {
 onMounted(async () => {
   loading.value = true;
   try {
-    // 概览与最近登录互不依赖，并行请求减少首屏等待
-    const [overviewData, logins] = await Promise.all([getOverview(), getRecentLogins()]);
+    // 概览与最近登录互不依赖，并行请求减少首屏等待；无日志权限时不发请求避免 403
+    const [overviewData, logins] = await Promise.all([
+      getOverview(),
+      canViewLogs.value ? getRecentLogins() : Promise.resolve([])
+    ]);
     overview.value = overviewData;
     recentLogins.value = logins;
   } finally {

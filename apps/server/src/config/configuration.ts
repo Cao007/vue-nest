@@ -59,7 +59,7 @@ export default () => ({
       forcePathStyle: toBool(process.env.OSS_FORCE_PATH_STYLE, true),
       // 对外访问域名（CDN / 公读域名）；留空则按 endpoint/bucket 拼路径
       publicUrl: process.env.OSS_PUBLIC_URL ?? '',
-      publicRead: toBool(process.env.OSS_PUBLIC_READ, true)
+      publicRead: toBool(process.env.OSS_PUBLIC_READ, false)
     }
   }
 });

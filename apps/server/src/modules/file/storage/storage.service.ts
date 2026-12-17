@@ -7,14 +7,13 @@ import { LocalStorageAdapter } from './local-storage.adapter';
 import { OssStorageAdapter } from './oss-storage.adapter';
 import { StorageAdapter, StorageFile, UploadResult } from './storage.interface';
 
-/** 允许上传的扩展名白名单 */
+/** 允许上传的扩展名白名单（排除可执行脚本或可托管脚本的 SVG/HTML 等类型） */
 const ALLOWED_EXTENSIONS = new Set([
   '.jpg',
   '.jpeg',
   '.png',
   '.gif',
   '.webp',
-  '.svg',
   '.pdf',
   '.doc',
   '.docx',
@@ -27,6 +26,26 @@ const ALLOWED_EXTENSIONS = new Set([
   '.csv',
   '.zip'
 ]);
+
+/** 服务端按扩展名映射 MIME，不信任客户端 multipart 中声明的 Content-Type */
+const MIME_TYPES: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.pdf': 'application/pdf',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.ppt': 'application/vnd.ms-powerpoint',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
+  '.csv': 'text/csv; charset=utf-8',
+  '.zip': 'application/zip'
+};
 
 /** 文件服务：校验大小/类型后交给具体存储适配器 */
 @Injectable()
@@ -58,7 +77,12 @@ export class StorageService {
       throw BusinessException.badRequest(`不支持的文件类型：${extension || '未知'}`);
     }
 
-    return this.adapter.save(file);
+    // 统一使用服务端映射的 MIME，避免客户端伪造 Content-Type 影响对象存储或静态响应
+    const normalizedFile: StorageFile = {
+      ...file,
+      mimetype: MIME_TYPES[extension] ?? 'application/octet-stream'
+    };
+    return this.adapter.save(normalizedFile);
   }
 
   async remove(path: string): Promise<void> {

@@ -503,6 +503,59 @@ export class LegacyProduct extends BaseEntity {
     }
   }
 
+  // 13. 模板注入防护：非法业务名/列类型/数字默认值被拒绝，字段标签中的引号与换行被安全转义
+  {
+    const securityWorkspace = createWorkspace();
+    try {
+      const baseSchema = inferSchema({ name: 'biz_product', comment: '商品' }, columns);
+      await assert.rejects(
+        () =>
+          previewGeneration({ ...baseSchema, businessName: "商品'); process.exit(1);//" }, securityWorkspace),
+        /业务名不合法/
+      );
+      await assert.rejects(
+        () =>
+          previewGeneration(
+            {
+              ...baseSchema,
+              fields: baseSchema.fields.map((field) =>
+                field.name === 'name' ? { ...field, columnType: 'int); process.exit(1);//' } : field
+              )
+            },
+            securityWorkspace
+          ),
+        /列类型不合法/
+      );
+      await assert.rejects(
+        () =>
+          previewGeneration(
+            {
+              ...baseSchema,
+              fields: baseSchema.fields.map((field) =>
+                field.name === 'status' ? { ...field, defaultValue: '0); process.exit(1);//' } : field
+              )
+            },
+            securityWorkspace
+          ),
+        /数字字段默认值不合法/
+      );
+      const safeSchema = {
+        ...baseSchema,
+        fields: baseSchema.fields.map((field) =>
+          field.name === 'name' ? { ...field, label: "名称'); process.exit(1);//\n*/" } : field
+        )
+      };
+      const preview = await previewGeneration(safeSchema, securityWorkspace);
+      const entity = preview.files.find((file) => file.path.endsWith('product.entity.ts'));
+      const dto = preview.files.find((file) => file.path.endsWith('product.dto.ts'));
+      const escapedLabel = `"名称'); process.exit(1);//\\n*/"`;
+      assert.ok(entity?.content.includes(escapedLabel));
+      assert.ok(dto?.content.includes(escapedLabel));
+    } finally {
+      rmSync(securityWorkspace, { recursive: true, force: true });
+    }
+  }
+
   console.log('codegen tests passed');
 }
 

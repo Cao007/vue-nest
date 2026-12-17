@@ -22,16 +22,16 @@
 
 ## 关键文件
 
-| 文件                                                            | 说明                                                    |
-| --------------------------------------------------------------- | ------------------------------------------------------- |
-| `apps/server/src/modules/file/file.controller.ts`               | `POST /system/files/upload`，接收 multipart 字段 `file` |
-| `apps/server/src/modules/file/storage/storage.service.ts`       | 大小 / 扩展名白名单校验，按配置选择适配器               |
-| `apps/server/src/modules/file/storage/storage.interface.ts`     | `StorageAdapter` 抽象接口与上传结果结构                 |
-| `apps/server/src/modules/file/storage/local-storage.adapter.ts` | 本地磁盘存储（按年月分目录）                            |
-| `apps/server/src/modules/file/storage/oss-storage.adapter.ts`   | S3 兼容对象存储（RustFS / MinIO / 云 OSS）              |
-| `apps/server/src/main.ts`                                       | `useStaticAssets(uploadDir, { prefix: '/uploads/' })`   |
-| `deploy/nginx.conf`                                             | 生产环境 `/uploads/` 反向代理到 server 并设置缓存       |
-| `apps/web/src/api/file.ts`                                      | 前端上传封装与头像回显                                  |
+| 文件                                                            | 说明                                                       |
+| --------------------------------------------------------------- | ---------------------------------------------------------- |
+| `apps/server/src/modules/file/file.controller.ts`               | `POST /system/files/upload`，接收 multipart 字段 `file`    |
+| `apps/server/src/modules/file/storage/storage.service.ts`       | 大小 / 扩展名白名单校验，按配置选择适配器                  |
+| `apps/server/src/modules/file/storage/storage.interface.ts`     | `StorageAdapter` 抽象接口与上传结果结构                    |
+| `apps/server/src/modules/file/storage/local-storage.adapter.ts` | 本地磁盘存储（按年月分目录）                               |
+| `apps/server/src/modules/file/storage/oss-storage.adapter.ts`   | S3 兼容对象存储（RustFS / MinIO / 云 OSS）                 |
+| `apps/server/src/main.ts`                                       | `useStaticAssets(uploadDir, ...)`，附加 nosniff/CSP 响应头 |
+| `deploy/nginx.conf`                                             | 生产环境 `/uploads/` 反向代理到 server 并设置缓存          |
+| `apps/web/src/api/file.ts`                                      | 前端上传封装与头像回显                                     |
 
 ## 上传流程
 
@@ -52,8 +52,10 @@ flowchart TD
     Oss --> Result
 ```
 
-- 允许的扩展名白名单：图片（jpg/jpeg/png/gif/webp/svg）、文档（pdf/doc/docx/xls/xlsx/ppt/pptx/txt/md/csv）与 zip。
+- 允许的扩展名白名单：图片（jpg/jpeg/png/gif/webp）、文档（pdf/doc/docx/xls/xlsx/ppt/pptx/txt/md/csv）与 zip；出于 XSS 防护不接收 SVG 等可承载脚本的类型。
+- 上传大小由 `UPLOAD_MAX_SIZE` 在 Multer 层与 `StorageService` 双重限制；MIME 类型由服务端按扩展名映射，不信任客户端 `Content-Type`。
 - `StorageService` 在构造时根据 `storage.type` 选定适配器，业务代码不感知存储类型。
+- 本地上传文件由静态中间件附加 `X-Content-Type-Options: nosniff` 与 `Content-Security-Policy: default-src 'none'; sandbox`。
 - 上传接口带 `@Log('文件管理', '上传文件')`，会记录到操作日志。
 
 ## 本地存储（local）
@@ -99,6 +101,7 @@ sequenceDiagram
 ```
 
 - 应用启动时 `OssStorageAdapter.onModuleInit` 仅在 `STORAGE_TYPE=oss` 时尝试初始化 bucket；初始化失败只记录错误、不阻断启动，真正上传时再抛出明确错误。
+- `OSS_PUBLIC_READ` 默认 `false`，避免上传对象默认暴露公网；仅确认需要公开读时显式设为 `true`。
 - `OSS_FORCE_PATH_STYLE`：RustFS / MinIO 为 `true`，云厂商 OSS（S3 兼容模式）通常为 `false`。
 - URL 拼接：优先 `OSS_PUBLIC_URL`，为空时回退为 `{OSS_ENDPOINT}/{OSS_BUCKET}/{key}`。生产环境 `OSS_ENDPOINT` 是集群内部地址（如 `http://rustfs:9000`），必须配置浏览器可达的 `OSS_PUBLIC_URL`（公网域名或 CDN），否则前端拿到的图片地址无法访问；`STORAGE_TYPE=local` 时该变量请置空以通过部署占位符校验。
 - `remove(path)` 删除对应对象，失败只记录警告。

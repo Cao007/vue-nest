@@ -30,16 +30,20 @@ export class UserController {
   @Perms('system:user:create')
   @Log('用户管理', '新增用户')
   @ApiOperation({ summary: '新增用户' })
-  create(@Body() dto: CreateUserDto) {
-    return this.userService.create(dto);
+  create(@Body() dto: CreateUserDto, @CurrentUser('userId') userId: number) {
+    return this.userService.create(dto, userId);
   }
 
   @Put(':id')
   @Perms('system:user:update')
   @Log('用户管理', '修改用户')
   @ApiOperation({ summary: '修改用户' })
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateUserDto) {
-    return this.userService.update(id, dto);
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateUserDto,
+    @CurrentUser('userId') userId: number
+  ) {
+    return this.userService.update(id, dto, userId);
   }
 
   @Delete(':id')
@@ -54,15 +58,23 @@ export class UserController {
   @Perms('system:user:reset-password')
   @Log('用户管理', '重置密码')
   @ApiOperation({ summary: '重置用户密码' })
-  resetPassword(@Param('id', ParseIntPipe) id: number, @Body() dto: ResetPasswordDto) {
-    return this.userService.resetPassword(id, dto.password);
+  resetPassword(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ResetPasswordDto,
+    @CurrentUser('userId') userId: number
+  ) {
+    return this.userService.resetPassword(id, dto.password, userId);
   }
 
   @Put(':id/roles')
   @Perms('system:user:assign-role')
   @Log('用户管理', '分配角色')
   @ApiOperation({ summary: '分配用户角色' })
-  assignRoles(@Param('id', ParseIntPipe) id: number, @Body() dto: AssignRolesDto) {
-    return this.userService.assignRoles(id, dto);
+  assignRoles(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AssignRolesDto,
+    @CurrentUser('userId') userId: number
+  ) {
+    return this.userService.assignRoles(id, dto, userId);
   }
 }

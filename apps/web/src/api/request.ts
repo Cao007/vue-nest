@@ -22,9 +22,12 @@ interface RetryConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
 }
 
+/** 刷新结果：成功、登录态失效（需要重新登录）或临时网络/服务异常（不应清空登录态） */
+type RefreshResult = { status: 'success'; token: string } | { status: 'expired' } | { status: 'transient' };
+
 /** 刷新 token 期间的等待队列，避免并发请求重复刷新 */
 let refreshing = false;
-let waiters: Array<(token: string | null) => void> = [];
+let waiters: Array<(result: RefreshResult) => void> = [];
 
 /** 登录态失效处理：清空 token 并整页跳转登录页（整页刷新可同时清掉内存中的路由与 store） */
 function redirectToLogin(): void {
@@ -34,20 +37,31 @@ function redirectToLogin(): void {
   }
 }
 
-async function refreshAccessToken(): Promise<string | null> {
+async function refreshAccessToken(): Promise<RefreshResult> {
   const refreshToken = getRefreshToken();
-  if (!refreshToken) return null;
+  if (!refreshToken) return { status: 'expired' };
 
   try {
-    // 使用原生 axios，避免触发拦截器递归
-    const { data } = await axios.post<ApiResponse<TokenPairLike>>(`${baseURL}/auth/refresh`, {
-      refreshToken
-    });
-    if (data.code !== BusinessCode.SUCCESS || !data.data) return null;
-    setTokens(data.data.accessToken, data.data.refreshToken);
-    return data.data.accessToken;
-  } catch {
-    return null;
+    // 使用原生 axios，避免触发拦截器递归；显式设置超时，避免刷新挂起导致并发请求永久卡住
+    const { data } = await axios.post<ApiResponse<TokenPairLike>>(
+      `${baseURL}/auth/refresh`,
+      { refreshToken },
+      { timeout: 15000 }
+    );
+    if (data.code === BusinessCode.SUCCESS && data.data) {
+      setTokens(data.data.accessToken, data.data.refreshToken);
+      return { status: 'success', token: data.data.accessToken };
+    }
+    // 业务码明确为未登录/过期时视为登录态失效，其余业务错误按临时异常处理
+    if (data.code === BusinessCode.UNAUTHORIZED || data.code === BusinessCode.TOKEN_EXPIRED) {
+      return { status: 'expired' };
+    }
+    return { status: 'transient' };
+  } catch (error) {
+    const status = (error as { response?: { status?: number } }).response?.status;
+    // 刷新接口明确返回 401/403 说明 refreshToken 或会话已失效；网络错误/5xx 不清空登录态
+    if (status === 401 || status === 403) return { status: 'expired' };
+    return { status: 'transient' };
   }
 }
 
@@ -106,29 +120,43 @@ service.interceptors.response.use(
     if (status === 401 && config && !config._retry && !isAuthRequest) {
       config._retry = true;
 
-      // 已有刷新在进行：排队等待结果，拿到新 token 后重放请求；刷新失败则各自跳登录
-      if (refreshing) {
-        const token = await new Promise<string | null>((resolve) => waiters.push(resolve));
-        if (!token) {
+      /** 根据刷新结果决定重放、跳登录或保留登录态返回临时错误 */
+      const handleRefreshResult = async (result: RefreshResult, notify: boolean): Promise<unknown> => {
+        if (result.status === 'success') {
+          config.headers.Authorization = `Bearer ${result.token}`;
+          return service.request(config);
+        }
+        if (result.status === 'expired') {
+          if (notify) ElMessage.error(translate('request.sessionExpired'));
           redirectToLogin();
           return Promise.reject(error);
         }
-        config.headers.Authorization = `Bearer ${token}`;
-        return service.request(config);
+        if (notify) ElMessage.error(translate('request.networkError'));
+        return Promise.reject(error);
+      };
+
+      // 已有刷新在进行：排队等待结果，避免并发请求重复刷新
+      if (refreshing) {
+        const result = await new Promise<RefreshResult>((resolve) => waiters.push(resolve));
+        return handleRefreshResult(result, false);
       }
 
       // 第一个遇到 401 的请求负责刷新，完成后统一唤醒队列中的等待者
       refreshing = true;
-      const token = await refreshAccessToken();
-      refreshing = false;
-      waiters.forEach((resolve) => resolve(token));
-      waiters = [];
-
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-        return service.request(config);
+      let result: RefreshResult = { status: 'transient' };
+      try {
+        result = await refreshAccessToken();
+      } finally {
+        refreshing = false;
+        const pending = waiters;
+        waiters = [];
+        pending.forEach((resolve) => resolve(result));
       }
+      return handleRefreshResult(result, true);
+    }
 
+    // 刷新后重放仍返回 401：说明新 token 也无效或会话已失效，清空登录态并跳回登录页
+    if (status === 401 && config?._retry && !isAuthRequest) {
       ElMessage.error(translate('request.sessionExpired'));
       redirectToLogin();
       return Promise.reject(error);

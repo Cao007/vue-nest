@@ -2,7 +2,7 @@
 import type { CodegenChildConfig, CodegenFieldConfig, CodegenSchema } from '@admin/shared';
 import { toCamelCase } from '../naming';
 import type { RenderedFile } from '../types';
-import { escapeSingleQuote, generatedHeader } from './common';
+import { escapeComment, escapeSingleQuote, escapeTemplateLiteral, generatedHeader } from './common';
 
 export interface BackendRenderOptions {
   /** 已存在的手写实体信息：存在时跳过实体生成，其他文件引用它 */
@@ -31,9 +31,9 @@ function buildColumnOptions(field: CodegenFieldConfig): string {
     )
   ) {
     options.push(`type: '${base}'`);
-  } else if (base === 'decimal' || base === 'double' || base === 'float') {
-    options.push(`type: '${base}'`);
-    if (base === 'decimal' && sizeMatch) {
+  } else if (base === 'decimal' || base === 'numeric' || base === 'double' || base === 'float') {
+    options.push(`type: '${base === 'numeric' ? 'decimal' : base}'`);
+    if ((base === 'decimal' || base === 'numeric') && sizeMatch) {
       const [precision, scale] = sizeMatch[1].split(',').map((item) => item.trim());
       if (precision) options.push(`precision: ${precision}`);
       if (scale) options.push(`scale: ${scale}`);
@@ -53,7 +53,10 @@ function buildColumnOptions(field: CodegenFieldConfig): string {
 
   if (field.defaultValue !== null && field.defaultValue !== undefined && field.tsType !== 'Date') {
     if (field.tsType === 'number') {
-      options.push(`default: ${field.defaultValue}`);
+      const numericDefault = Number(field.defaultValue);
+      if (Number.isFinite(numericDefault)) {
+        options.push(`default: ${numericDefault}`);
+      }
     } else {
       options.push(`default: '${escapeSingleQuote(field.defaultValue)}'`);
     }
@@ -76,7 +79,7 @@ function renderEntity(schema: CodegenSchema): string {
 import { BaseEntity } from '@/common/entities/base.entity';
 import { Column, Entity } from 'typeorm';
 
-/** ${schema.businessName} */
+/** ${escapeComment(schema.businessName)} */
 @Entity('${schema.tableName}')
 export class ${schema.entityName} extends BaseEntity {
 ${body}
@@ -95,7 +98,7 @@ function renderChildEntity(schema: CodegenSchema, child: CodegenChildConfig): st
 import { BaseEntity } from '@/common/entities/base.entity';
 import { Column, Entity } from 'typeorm';
 
-/** ${child.businessName} */
+/** ${escapeComment(child.businessName)} */
 @Entity('${child.tableName}')
 export class ${child.entityName} extends BaseEntity {
   @Column({ ${fkOptions} })
@@ -363,6 +366,7 @@ function renderService(
   const hasExcel = Boolean(schema.excel);
   const constName = schema.resourceName.replace(/-/g, '_').toUpperCase();
   const serviceName = `${schema.entityName}Service`;
+  const safeBusinessName = escapeSingleQuote(schema.businessName);
 
   const conditions = queryFields
     .map((field) => {
@@ -430,7 +434,7 @@ function renderService(
     hasChildren && child
       ? `  async detail(id: number) {
     const entity = await this.${repository}.findOne({ where: { id } });
-    if (!entity) throw BusinessException.notFound('${schema.businessName}不存在');
+    if (!entity) throw BusinessException.notFound('${safeBusinessName}不存在');
     const children = await this.${childAlias}Repository.find({
       where: { ${child.foreignKey}: id },
       order: { id: 'ASC' }
@@ -439,7 +443,7 @@ function renderService(
   }`
       : `  async detail(id: number) {
     const entity = await this.${repository}.findOne({ where: { id } });
-    if (!entity) throw BusinessException.notFound('${schema.businessName}不存在');
+    if (!entity) throw BusinessException.notFound('${safeBusinessName}不存在');
     return entity;
   }`;
 
@@ -476,7 +480,7 @@ ${parentCheck}    return this.${repository}.save(this.${repository}.create(dto))
     return this.dataSource.transaction(async (manager) => {
       const parentRepository = manager.getRepository(${entityClass});
       const entity = await parentRepository.findOne({ where: { id } });
-      if (!entity) throw BusinessException.notFound('${schema.businessName}不存在');
+      if (!entity) throw BusinessException.notFound('${safeBusinessName}不存在');
       Object.assign(entity, parentDto);
       await parentRepository.save(entity);
       const childRepository = manager.getRepository(${childEntityClass});
@@ -507,7 +511,7 @@ ${parentCheck}    return this.${repository}.save(this.${repository}.create(dto))
   } else if (hasTree && tree) {
     updateMethod = `  async update(id: number, dto: Update${schema.entityName}Dto) {
     const entity = await this.${repository}.findOne({ where: { id } });
-    if (!entity) throw BusinessException.notFound('${schema.businessName}不存在');
+    if (!entity) throw BusinessException.notFound('${safeBusinessName}不存在');
     if (
       dto.${tree.parentField} !== undefined &&
       dto.${tree.parentField} !== null &&
@@ -521,7 +525,7 @@ ${parentCheck}    return this.${repository}.save(this.${repository}.create(dto))
   } else {
     updateMethod = `  async update(id: number, dto: Update${schema.entityName}Dto) {
     const entity = await this.${repository}.findOne({ where: { id } });
-    if (!entity) throw BusinessException.notFound('${schema.businessName}不存在');
+    if (!entity) throw BusinessException.notFound('${safeBusinessName}不存在');
     Object.assign(entity, dto);
     return this.${repository}.save(entity);
   }`;
@@ -532,7 +536,7 @@ ${parentCheck}    return this.${repository}.save(this.${repository}.create(dto))
   if (hasChildren && child) {
     removeMethod = `  async remove(id: number) {
     const entity = await this.${repository}.findOne({ where: { id } });
-    if (!entity) throw BusinessException.notFound('${schema.businessName}不存在');
+    if (!entity) throw BusinessException.notFound('${safeBusinessName}不存在');
     await this.dataSource.transaction(async (manager) => {
       await manager.getRepository(${childEntityClass}).delete({ ${child.foreignKey}: id });
       await manager.getRepository(${entityClass}).remove(entity);
@@ -542,7 +546,7 @@ ${parentCheck}    return this.${repository}.save(this.${repository}.create(dto))
   } else if (hasTree && tree) {
     removeMethod = `  async remove(id: number) {
     const entity = await this.${repository}.findOne({ where: { id } });
-    if (!entity) throw BusinessException.notFound('${schema.businessName}不存在');
+    if (!entity) throw BusinessException.notFound('${safeBusinessName}不存在');
     const child = await this.${repository}.findOne({ where: { ${tree.parentField}: id } });
     if (child) throw BusinessException.badRequest('存在子节点，无法删除');
     await this.${repository}.remove(entity);
@@ -551,7 +555,7 @@ ${parentCheck}    return this.${repository}.save(this.${repository}.create(dto))
   } else {
     removeMethod = `  async remove(id: number) {
     const entity = await this.${repository}.findOne({ where: { id } });
-    if (!entity) throw BusinessException.notFound('${schema.businessName}不存在');
+    if (!entity) throw BusinessException.notFound('${safeBusinessName}不存在');
     await this.${repository}.remove(entity);
     return { success: true };
   }`;
@@ -564,7 +568,7 @@ ${parentCheck}    return this.${repository}.save(this.${repository}.create(dto))
     if (parentId === 0) return;
     if (id !== null && parentId === id) throw BusinessException.badRequest('不能选择自身作为上级');
     let current: ${entityClass} | null = await this.${repository}.findOne({ where: { id: parentId } });
-    if (!current) throw BusinessException.notFound('上级${schema.businessName}不存在');
+    if (!current) throw BusinessException.notFound('上级${safeBusinessName}不存在');
     while (current) {
       if (id !== null && current.${tree.parentField} === id) {
         throw BusinessException.badRequest('不能选择自身或子节点作为上级');
@@ -605,17 +609,17 @@ function buildTree(rows: ${entityClass}[]): ${entityClass}[] {
       .take(MAX_EXCEL_EXPORT_ROWS + 1)
       .getMany();
     const buffer = await this.excelService.buildExportBuffer(
-      '${schema.businessName}',
+      '${safeBusinessName}',
       ${constName}_EXPORT_COLUMNS,
       rows,
       { maxRows: MAX_EXCEL_EXPORT_ROWS }
     );
     const stamp = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14);
-    return { filename: \`${schema.businessName}_\${stamp}.xlsx\`, buffer };
+    return { filename: \`${escapeTemplateLiteral(schema.businessName)}_\${stamp}.xlsx\`, buffer };
   }
 
   buildImportTemplate(): Promise<Buffer> {
-    return this.excelService.buildTemplateBuffer('${schema.businessName}导入模板', ${constName}_IMPORT_COLUMNS);
+    return this.excelService.buildTemplateBuffer('${safeBusinessName}导入模板', ${constName}_IMPORT_COLUMNS);
   }
 
   async importExcel(file: Express.Multer.File | undefined): Promise<ExcelImportResult> {
@@ -701,6 +705,8 @@ function safeJsonImportFields(schema: CodegenSchema): string {
 function renderController(schema: CodegenSchema): string {
   const permPrefix = `${schema.moduleName}:${schema.resourceName}`;
   const tag = schema.moduleName === 'system' ? `系统-${schema.businessName}` : schema.businessName;
+  const safeBusinessName = escapeSingleQuote(schema.businessName);
+  const safeTag = escapeSingleQuote(tag);
   const serviceVar = `${toCamelCase(schema.entityName)}Service`;
   const hasExcel = Boolean(schema.excel);
 
@@ -714,9 +720,9 @@ function renderController(schema: CodegenSchema): string {
   const excelEndpoints = hasExcel
     ? `  @Post('export')
   @Perms('${permPrefix}:export')
-  @Log('${schema.businessName}', '导出${schema.businessName}')
+  @Log('${safeBusinessName}', '导出${safeBusinessName}')
   @RawResponse()
-  @ApiOperation({ summary: '导出${schema.businessName} Excel' })
+  @ApiOperation({ summary: '导出${safeBusinessName} Excel' })
   @ApiProduces(XLSX_CONTENT_TYPE)
   async exportExcel(@Body() query: Query${schema.entityName}Dto, @Res() res: Response): Promise<void> {
     const { filename, buffer } = await this.${serviceVar}.exportExcel(query);
@@ -726,16 +732,16 @@ function renderController(schema: CodegenSchema): string {
   @Get('import/template')
   @Perms('${permPrefix}:import')
   @RawResponse()
-  @ApiOperation({ summary: '下载${schema.businessName}导入模板' })
+  @ApiOperation({ summary: '下载${safeBusinessName}导入模板' })
   @ApiProduces(XLSX_CONTENT_TYPE)
   async downloadImportTemplate(@Res() res: Response): Promise<void> {
     const buffer = await this.${serviceVar}.buildImportTemplate();
-    sendExcel(res, '${schema.businessName}导入模板.xlsx', buffer);
+    sendExcel(res, '${safeBusinessName}导入模板.xlsx', buffer);
   }
 
   @Post('import')
   @Perms('${permPrefix}:import')
-  @Log('${schema.businessName}', '导入${schema.businessName}')
+  @Log('${safeBusinessName}', '导入${safeBusinessName}')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -745,7 +751,7 @@ function renderController(schema: CodegenSchema): string {
       required: ['file']
     }
   })
-  @ApiOperation({ summary: '导入${schema.businessName}（校验通过后写入，存在错误时不落库）' })
+  @ApiOperation({ summary: '导入${safeBusinessName}（校验通过后写入，存在错误时不落库）' })
   importExcel(@UploadedFile() file: Express.Multer.File) {
     return this.${serviceVar}.importExcel(file);
   }
@@ -764,7 +770,7 @@ ${hasExcel ? `import type { Response } from 'express';\n` : ''}import {
 } from './dto/${schema.resourceName}.dto';
 import { ${schema.entityName}Service } from './${schema.resourceName}.service';
 
-@ApiTags('${tag}')
+@ApiTags('${safeTag}')
 @ApiBearerAuth()
 @Controller('${schema.apiPath}')
 export class ${schema.entityName}Controller {
@@ -772,38 +778,38 @@ export class ${schema.entityName}Controller {
 
   @Get()
   @Perms('${permPrefix}:list')
-  @ApiOperation({ summary: '分页查询${schema.businessName}' })
+  @ApiOperation({ summary: '分页查询${safeBusinessName}' })
   list(@Query() query: Query${schema.entityName}Dto) {
     return this.${serviceVar}.list(query);
   }
 
 ${excelEndpoints}  @Get(':id')
   @Perms('${permPrefix}:list')
-  @ApiOperation({ summary: '${schema.businessName}详情' })
+  @ApiOperation({ summary: '${safeBusinessName}详情' })
   detail(@Param('id', ParseIntPipe) id: number) {
     return this.${serviceVar}.detail(id);
   }
 
   @Post()
   @Perms('${permPrefix}:create')
-  @Log('${schema.businessName}', '新增${schema.businessName}')
-  @ApiOperation({ summary: '新增${schema.businessName}' })
+  @Log('${safeBusinessName}', '新增${safeBusinessName}')
+  @ApiOperation({ summary: '新增${safeBusinessName}' })
   create(@Body() dto: Create${schema.entityName}Dto) {
     return this.${serviceVar}.create(dto);
   }
 
   @Put(':id')
   @Perms('${permPrefix}:update')
-  @Log('${schema.businessName}', '修改${schema.businessName}')
-  @ApiOperation({ summary: '修改${schema.businessName}' })
+  @Log('${safeBusinessName}', '修改${safeBusinessName}')
+  @ApiOperation({ summary: '修改${safeBusinessName}' })
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: Update${schema.entityName}Dto) {
     return this.${serviceVar}.update(id, dto);
   }
 
   @Delete(':id')
   @Perms('${permPrefix}:delete')
-  @Log('${schema.businessName}', '删除${schema.businessName}')
-  @ApiOperation({ summary: '删除${schema.businessName}' })
+  @Log('${safeBusinessName}', '删除${safeBusinessName}')
+  @ApiOperation({ summary: '删除${safeBusinessName}' })
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.${serviceVar}.remove(id);
   }

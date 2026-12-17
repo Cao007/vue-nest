@@ -2,6 +2,7 @@
 import { Log, Perms } from '@/common/decorators/auth.decorators';
 import { RawResponse } from '@/common/decorators/raw-response.decorator';
 import { sendExcel, XLSX_CONTENT_TYPE } from '@/common/excel/excel.response';
+import { EXCEL_MAX_IMPORT_FILE_SIZE } from '@/common/excel/excel.types';
 import {
   Body,
   Controller,
@@ -131,7 +132,7 @@ export class DictController {
   @Post('items/import')
   @Perms('system:dict:import')
   @Log('字典管理', '导入字典项')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: EXCEL_MAX_IMPORT_FILE_SIZE, files: 1 } }))
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {

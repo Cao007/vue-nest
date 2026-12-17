@@ -450,6 +450,14 @@ const MENU_SEEDS: MenuSeed[] = [
     icon: 'Avatar',
     sort: 9,
     visible: 0
+  },
+  {
+    key: 'profile-upload',
+    parentKey: 'profile',
+    name: '上传头像',
+    type: 'button',
+    permission: 'system:file:upload',
+    sort: 1
   }
 ];
 
@@ -569,8 +577,14 @@ async function seedRoles(): Promise<{ superRole: SysRole; commonRole: SysRole }>
       })
     );
   }
-  if (!commonRole.menus || commonRole.menus.length === 0) {
-    commonRole.menus = allMenus.filter((menu) => ['首页', '个人中心'].includes(menu.name));
+  // 普通角色至少保留首页、个人中心与头像上传权限；增量补齐，不覆盖已有额外授权
+  const baselineMenus = allMenus.filter(
+    (menu) => ['首页', '个人中心'].includes(menu.name) || menu.permission === 'system:file:upload'
+  );
+  const existingMenuIds = new Set((commonRole.menus ?? []).map((menu) => menu.id));
+  const missingBaseline = baselineMenus.filter((menu) => !existingMenuIds.has(menu.id));
+  if (missingBaseline.length > 0) {
+    commonRole.menus = [...(commonRole.menus ?? []), ...missingBaseline];
     await roleRepository.save(commonRole);
   }
 
@@ -580,16 +594,26 @@ async function seedRoles(): Promise<{ superRole: SysRole; commonRole: SysRole }>
 
 async function seedUsers(superRole: SysRole, commonRole: SysRole): Promise<void> {
   const userRepository = AppDataSource.getRepository(SysUser);
+  const isProduction = process.env.NODE_ENV === 'production';
   // 初始密码可通过环境变量覆盖；已存在的账号不会被重置密码，避免覆盖线上修改
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? 'Admin@123456';
-  const demoPassword = process.env.SEED_DEMO_PASSWORD ?? 'Demo@123456';
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD?.trim() ?? '';
+  const demoPassword = process.env.SEED_DEMO_PASSWORD?.trim() || 'Demo@123456';
 
   const admin = await userRepository.findOne({ where: { username: 'admin' }, relations: { roles: true } });
   if (!admin) {
+    if (!adminPassword) {
+      if (isProduction) {
+        throw new Error('生产环境首次初始化 admin 账号必须通过 SEED_ADMIN_PASSWORD 指定强密码');
+      }
+    }
+    const initialAdminPassword = adminPassword || 'Admin@123456';
+    if (isProduction && (initialAdminPassword === 'Admin@123456' || initialAdminPassword.length < 12)) {
+      throw new Error('生产环境 SEED_ADMIN_PASSWORD 不能使用默认密码，且长度至少 12 位');
+    }
     await userRepository.save(
       userRepository.create({
         username: 'admin',
-        password: await hashPassword(adminPassword),
+        password: await hashPassword(initialAdminPassword),
         nickname: '超级管理员',
         email: 'admin@example.com',
         status: 1,
@@ -597,11 +621,14 @@ async function seedUsers(superRole: SysRole, commonRole: SysRole): Promise<void>
         roles: [superRole]
       })
     );
-    console.log(`• 已创建管理员账号 admin / ${adminPassword}`);
+    console.log('• 已创建管理员账号 admin');
   } else if (!admin.roles?.length) {
     admin.roles = [superRole];
     await userRepository.save(admin);
   }
+
+  // 生产环境不创建演示账号，避免弱口令 + 公开账号组合暴露
+  if (isProduction) return;
 
   const demo = await userRepository.findOne({ where: { username: 'demo' }, relations: { roles: true } });
   if (!demo) {
@@ -616,7 +643,7 @@ async function seedUsers(superRole: SysRole, commonRole: SysRole): Promise<void>
         roles: [commonRole]
       })
     );
-    console.log(`• 已创建演示账号 demo / ${demoPassword}`);
+    console.log('• 已创建演示账号 demo');
   }
 }
 

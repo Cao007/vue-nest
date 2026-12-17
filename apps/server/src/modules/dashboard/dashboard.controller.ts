@@ -1,4 +1,5 @@
-/** 仪表盘接口层：概览、登录趋势与最近动态；仅需登录，不设 @Perms 权限点。 */
+/** 仪表盘接口层：概览、登录趋势仅需登录；最近登录/操作记录需日志查看权限。 */
+import { Perms } from '@/common/decorators/auth.decorators';
 import { Controller, DefaultValuePipe, Get, ParseIntPipe, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { DashboardService } from './dashboard.service';
@@ -22,12 +23,14 @@ export class DashboardController {
   }
 
   @Get('recent-logins')
+  @Perms('system:log:list')
   @ApiOperation({ summary: '最近登录记录' })
   recentLogins() {
     return this.dashboardService.recentLogins();
   }
 
   @Get('recent-operations')
+  @Perms('system:log:list')
   @ApiOperation({ summary: '最近操作记录' })
   recentOperations() {
     return this.dashboardService.recentOperations();
