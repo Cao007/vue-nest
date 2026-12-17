@@ -9,6 +9,7 @@ import { SysLoginLog } from '@/modules/log/entities/login-log.entity';
 import { SysOperationLog } from '@/modules/log/entities/operation-log.entity';
 import { SysMenu } from '@/modules/menu/entities/menu.entity';
 import { SysRole } from '@/modules/role/entities/role.entity';
+import { SysScreen } from '@/modules/screen/entities/screen.entity';
 import { SysUser } from '@/modules/user/entities/user.entity';
 import { DataSource } from 'typeorm';
 
@@ -39,7 +40,8 @@ export const AppDataSource = new DataSource({
     SysConfig,
     SysOperationLog,
     SysLoginLog,
-    SysJob
+    SysJob,
+    SysScreen
   ],
   // __dirname 在源码下是 src/database、在编译产物下是 dist/database，
   // 同时匹配 .ts 与 .js，保证 ts-node 与 dist 两种运行方式都能找到迁移文件

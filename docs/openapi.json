@@ -1622,6 +1622,244 @@
         ]
       }
     },
+    "/api/system/generator/meta": {
+      "get": {
+        "operationId": "GeneratorController_meta",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "获取生成器运行环境信息",
+        "tags": [
+          "系统-代码生成"
+        ]
+      }
+    },
+    "/api/system/generator/tables": {
+      "get": {
+        "operationId": "GeneratorController_listTables",
+        "parameters": [
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "表名/注释模糊搜索",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "查询数据库表清单",
+        "tags": [
+          "系统-代码生成"
+        ]
+      }
+    },
+    "/api/system/generator/menus": {
+      "get": {
+        "operationId": "GeneratorController_listMenus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "查询可作为上级挂载的菜单树",
+        "tags": [
+          "系统-代码生成"
+        ]
+      }
+    },
+    "/api/system/generator/tables/{table}/schema": {
+      "get": {
+        "operationId": "GeneratorController_getTableSchema",
+        "parameters": [
+          {
+            "name": "table",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "按表结构推断生成 Schema",
+        "tags": [
+          "系统-代码生成"
+        ]
+      }
+    },
+    "/api/system/generator/preview": {
+      "post": {
+        "operationId": "GeneratorController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewCodegenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "预览生成文件与差异（不写入）",
+        "tags": [
+          "系统-代码生成"
+        ]
+      }
+    },
+    "/api/system/generator/apply": {
+      "post": {
+        "operationId": "GeneratorController_apply",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyCodegenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "将生成结果写入项目源码（仅开发环境）",
+        "tags": [
+          "系统-代码生成"
+        ]
+      }
+    },
+    "/api/system/generator/rollback/{id}": {
+      "post": {
+        "operationId": "GeneratorController_rollback",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "撤销某次生成写入",
+        "tags": [
+          "系统-代码生成"
+        ]
+      }
+    },
+    "/api/system/generator/records": {
+      "get": {
+        "operationId": "GeneratorController_records",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "查询生成记录",
+        "tags": [
+          "系统-代码生成"
+        ]
+      }
+    },
+    "/api/system/generator/download": {
+      "post": {
+        "operationId": "GeneratorController_download",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewCodegenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "下载生成代码压缩包",
+        "tags": [
+          "系统-代码生成"
+        ]
+      }
+    },
     "/api/system/jobs": {
       "get": {
         "operationId": "JobController_list",
@@ -1860,6 +2098,240 @@
         "summary": "手动执行一次任务",
         "tags": [
           "系统-定时任务"
+        ]
+      }
+    },
+    "/api/system/screens": {
+      "get": {
+        "operationId": "ScreenController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "default": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "大屏名称/备注模糊搜索",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "分页查询数据大屏",
+        "tags": [
+          "系统-数据大屏"
+        ]
+      },
+      "post": {
+        "operationId": "ScreenController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScreenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "新增数据大屏",
+        "tags": [
+          "系统-数据大屏"
+        ]
+      }
+    },
+    "/api/system/screens/{id}": {
+      "get": {
+        "operationId": "ScreenController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "获取数据大屏详情（含画布配置）",
+        "tags": [
+          "系统-数据大屏"
+        ]
+      },
+      "put": {
+        "operationId": "ScreenController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateScreenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "修改数据大屏（名称/备注/画布配置）",
+        "tags": [
+          "系统-数据大屏"
+        ]
+      },
+      "delete": {
+        "operationId": "ScreenController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除数据大屏",
+        "tags": [
+          "系统-数据大屏"
+        ]
+      }
+    },
+    "/api/system/screens/{id}/share": {
+      "put": {
+        "operationId": "ScreenController_updateShare",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateScreenShareDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "开启/关闭/重置公开分享链接",
+        "tags": [
+          "系统-数据大屏"
+        ]
+      }
+    },
+    "/api/public/screens/{token}": {
+      "get": {
+        "operationId": "PublicScreenController_detail",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "按分享令牌获取大屏配置（免登录）",
+        "tags": [
+          "公开-数据大屏"
         ]
       }
     },
@@ -2581,6 +3053,211 @@
           }
         }
       },
+      "CodegenFieldDto": {
+        "type": "object",
+        "properties": {
+          "columnName": {
+            "type": "string",
+            "description": "数据库列名"
+          },
+          "columnType": {
+            "type": "string",
+            "description": "MySQL 完整列类型，如 varchar(64)"
+          },
+          "name": {
+            "type": "string",
+            "description": "实体属性名（小驼峰）"
+          },
+          "label": {
+            "type": "string",
+            "description": "中文标签"
+          },
+          "labelEn": {
+            "type": "string",
+            "description": "英文标签"
+          },
+          "tsType": {
+            "type": "string",
+            "enum": [
+              "string",
+              "number",
+              "boolean",
+              "Date"
+            ],
+            "description": "TypeScript 类型"
+          },
+          "component": {
+            "type": "string",
+            "enum": [
+              "input",
+              "textarea",
+              "number",
+              "switch",
+              "datetime"
+            ],
+            "description": "表单组件"
+          },
+          "maxLength": {
+            "type": "number",
+            "description": "字符串最大长度"
+          },
+          "required": {
+            "type": "boolean",
+            "description": "是否必填"
+          },
+          "list": {
+            "type": "boolean",
+            "description": "是否列表展示"
+          },
+          "query": {
+            "type": "boolean",
+            "description": "是否作为查询条件"
+          },
+          "form": {
+            "type": "boolean",
+            "description": "是否进入新增/编辑表单与 DTO"
+          },
+          "system": {
+            "type": "boolean",
+            "description": "是否系统字段（主键/时间列）"
+          },
+          "nullable": {
+            "type": "boolean",
+            "description": "数据库列是否可空"
+          },
+          "defaultValue": {
+            "type": "object",
+            "description": "数据库默认值"
+          }
+        },
+        "required": [
+          "columnName",
+          "columnType",
+          "name",
+          "label",
+          "labelEn",
+          "tsType",
+          "component",
+          "required",
+          "list",
+          "query",
+          "form",
+          "system",
+          "nullable"
+        ]
+      },
+      "CodegenSchemaDto": {
+        "type": "object",
+        "properties": {
+          "tableName": {
+            "type": "string",
+            "description": "数据库表名"
+          },
+          "tableComment": {
+            "type": "string",
+            "description": "表注释"
+          },
+          "moduleName": {
+            "type": "string",
+            "description": "模块标识，如 system"
+          },
+          "resourceName": {
+            "type": "string",
+            "description": "资源标识（短横线命名），如 product-type"
+          },
+          "entityName": {
+            "type": "string",
+            "description": "实体类名（大驼峰）"
+          },
+          "businessName": {
+            "type": "string",
+            "description": "中文业务名"
+          },
+          "businessNameEn": {
+            "type": "string",
+            "description": "英文业务名"
+          },
+          "apiPath": {
+            "type": "string",
+            "description": "接口路径前缀，如 business/products"
+          },
+          "routePath": {
+            "type": "string",
+            "description": "前端路由地址，如 /business/product"
+          },
+          "parentMenuPath": {
+            "type": "string",
+            "description": "上级菜单 path，空串表示顶级菜单"
+          },
+          "menuIcon": {
+            "type": "string",
+            "description": "菜单图标"
+          },
+          "menuSort": {
+            "type": "number",
+            "description": "菜单排序"
+          },
+          "fields": {
+            "description": "字段配置列表",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodegenFieldDto"
+            }
+          }
+        },
+        "required": [
+          "tableName",
+          "tableComment",
+          "moduleName",
+          "resourceName",
+          "entityName",
+          "businessName",
+          "businessNameEn",
+          "apiPath",
+          "routePath",
+          "parentMenuPath",
+          "menuIcon",
+          "menuSort",
+          "fields"
+        ]
+      },
+      "PreviewCodegenDto": {
+        "type": "object",
+        "properties": {
+          "schema": {
+            "description": "资源生成配置",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CodegenSchemaDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema"
+        ]
+      },
+      "ApplyCodegenDto": {
+        "type": "object",
+        "properties": {
+          "schema": {
+            "description": "资源生成配置",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CodegenSchemaDto"
+              }
+            ]
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "是否覆盖已存在且非生成产物的文件",
+            "default": false
+          }
+        },
+        "required": [
+          "schema"
+        ]
+      },
       "CreateJobDto": {
         "type": "object",
         "properties": {
@@ -2664,6 +3341,66 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "CreateScreenDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "大屏名称",
+            "example": "运营监控大屏"
+          },
+          "config": {
+            "type": "object",
+            "description": "大屏画布配置（JSON 对象，不传则使用默认 1920x1080 画布）"
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateScreenDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "大屏名称",
+            "example": "运营监控大屏"
+          },
+          "config": {
+            "type": "object",
+            "description": "大屏画布配置（JSON 对象，不传则使用默认 1920x1080 画布）"
+          },
+          "remark": {
+            "type": "string",
+            "description": "备注"
+          }
+        }
+      },
+      "UpdateScreenShareDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "是否开启公开分享"
+          },
+          "expireAt": {
+            "type": "object",
+            "description": "分享过期时间（ISO 字符串），为空表示永久有效",
+            "nullable": true
+          },
+          "regenerate": {
+            "type": "boolean",
+            "description": "是否重新生成分享令牌，使旧链接立即失效"
+          }
+        },
+        "required": [
+          "enabled"
         ]
       }
     }

@@ -47,6 +47,49 @@ const MENU_SEEDS: MenuSeed[] = [
   },
 
   {
+    key: 'screen',
+    name: '数据大屏',
+    type: 'menu',
+    path: '/screen',
+    component: 'screen/index',
+    icon: 'Monitor',
+    permission: 'system:screen:list',
+    sort: 4
+  },
+  {
+    key: 'screen-create',
+    parentKey: 'screen',
+    name: '新增数据大屏',
+    type: 'button',
+    permission: 'system:screen:create',
+    sort: 1
+  },
+  {
+    key: 'screen-update',
+    parentKey: 'screen',
+    name: '编辑数据大屏',
+    type: 'button',
+    permission: 'system:screen:update',
+    sort: 2
+  },
+  {
+    key: 'screen-delete',
+    parentKey: 'screen',
+    name: '删除数据大屏',
+    type: 'button',
+    permission: 'system:screen:delete',
+    sort: 3
+  },
+  {
+    key: 'screen-share',
+    parentKey: 'screen',
+    name: '分享数据大屏',
+    type: 'button',
+    permission: 'system:screen:share',
+    sort: 4
+  },
+
+  {
     key: 'system',
     name: '系统管理',
     type: 'dir',

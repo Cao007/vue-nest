@@ -20,6 +20,20 @@ export const constantRoutes: RouteRecordRaw[] = [
     children: []
   },
   {
+    // 大屏编辑器独立全屏布局，不挂在 Layout 下；仍需登录
+    path: '/screen/editor/:id',
+    name: 'ScreenEditor',
+    component: () => import('@/views/screen/editor.vue'),
+    meta: { title: 'route.screenEditor', hidden: true }
+  },
+  {
+    // 大屏公开分享页：meta.public 让路由守卫免登录放行
+    path: '/screen/view/:token',
+    name: 'ScreenView',
+    component: () => import('@/views/screen/view.vue'),
+    meta: { title: 'route.screenView', hidden: true, public: true }
+  },
+  {
     path: '/403',
     name: 'Forbidden',
     component: () => import('@/views/error/403.vue'),

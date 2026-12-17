@@ -4,6 +4,7 @@
  */
 const MENU_TITLE_KEYS: Record<string, string> = {
   '/dashboard': 'menu.dashboard',
+  '/screen': 'menu.screen',
   '/profile': 'menu.profile',
   '/system': 'menu.system',
   '/system/user': 'menu.systemUser',

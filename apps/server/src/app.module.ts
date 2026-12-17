@@ -16,6 +16,7 @@ import { OperationLogInterceptor } from '@/modules/log/interceptors/operation-lo
 import { MenuModule } from '@/modules/menu/menu.module';
 import { PermissionModule } from '@/modules/permission/permission.module';
 import { RoleModule } from '@/modules/role/role.module';
+import { ScreenModule } from '@/modules/screen/screen.module';
 import { UserModule } from '@/modules/user/user.module';
 import { RedisModule } from '@/redis/redis.module';
 import { BullModule } from '@nestjs/bullmq';
@@ -78,6 +79,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
     FileModule,
     GeneratorModule,
     JobModule,
+    ScreenModule,
     DashboardModule,
     HealthModule
   ],

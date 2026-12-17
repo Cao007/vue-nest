@@ -61,6 +61,9 @@ export function setupRouterGuard(router: Router): void {
 
     updateDocumentTitle(to);
 
+    // 公开页面（如大屏分享页）无需登录，也不加载权限与动态路由
+    if (to.meta.public) return true;
+
     const permissionStore = usePermissionStore();
     const userStore = useUserStore();
 

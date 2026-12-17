@@ -24,7 +24,10 @@ function flattenValidationErrors(errors: ValidationError[], prefix = ''): string
 }
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // 关闭默认 body 解析并在下方显式注册：大屏配置 JSON 可能超过默认 100kb 限制
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
+  app.useBodyParser('json', { limit: '2mb' });
+  app.useBodyParser('urlencoded', { limit: '2mb', extended: true });
   const configService = app.get(ConfigService);
 
   const port = configService.get<number>('app.port') ?? 3000;
