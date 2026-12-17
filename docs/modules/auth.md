@@ -67,7 +67,9 @@ sequenceDiagram
 - 双 Token 使用两套不同密钥（`JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET`），payload 均为 `{ sub, username, sid, type }`，其中 `type` 区分 `access` / `refresh`。
 - 登录时生成 `sessionId = randomUUID()`，写入 Redis `auth:session:{userId}`，TTL 等于 refreshToken 有效期。**同一用户再次登录会覆盖旧 sessionId**，旧 token 随即失效，实现单点登录 / 踢人下线。
 - 每次请求由 `JwtAuthGuard` 先校验 accessToken 签名与 `type`，再比对 Redis 中的 sessionId 是否一致；退出登录、改密、管理员重置密码、删除用户都会删除该会话，使 accessToken 立即失效。
-- 图形验证码答错或缺失不会消耗验证码，只有校验通过才删除 `auth:captcha:{captchaId}`；`GET /auth/captcha` 在功能关闭时返回 `{ enabled: false }`。
+- 会话另有绝对最长存活时间（`SESSION_MAX_AGE`，默认 30 天）：登录时写入 `auth:session-start:{userId}`，刷新只延长 `auth:session:{userId}` 而不续期起点标记，超时后必须重新登录，限制 refreshToken 泄露后的可用窗口。
+- 图形验证码答错不会立即作废，但会累计该验证码的校验次数，超过 3 次即作废并要求刷新；校验通过后删除答案与计数。`GET /auth/captcha` 在功能关闭时返回 `{ enabled: false }`。
+- 登录、刷新、获取验证码接口均按客户端 IP 限流（真实 IP 由 `TRUST_PROXY_HOPS` 决定）；同一 IP + 账号连续 5 次密码错误锁定 15 分钟，账号不存在时同样计数以避免枚举。
 
 ## 刷新流程
 

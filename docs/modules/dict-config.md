@@ -69,18 +69,20 @@ sequenceDiagram
 ## 系统参数
 
 - `sys_config` 字段：`configKey`（唯一键）、`configValue`、`name`、`builtin`、备注等；`builtin=1` 的内置参数不可删除。
-- 创建校验 `configKey` 唯一；更新时若修改了 key，会先删除旧 key 的缓存，再删除新 key 的缓存。
+- 创建校验 `configKey` 唯一；更新时若修改了 key，会先校验新 key 唯一，保存后递增缓存版本。
 
 ```mermaid
 flowchart LR
-    Get["ConfigService.getValue(key)"] --> Cache{"config:value:{key} 命中？"}
+    Get["ConfigService.getValue(key)"] --> Public{"属于公开参数键？"}
+    Public -->|"否"| Deny["拒绝：仅公开键可直接读取"]
+    Public -->|"是"| Cache{"config:value:{key}:v{version} 命中？"}
     Cache -->|"是"| Return["返回缓存值"]
     Cache -->|"否"| DB["按 configKey 查询 sys_config"]
     DB -->|"不存在"| Empty["返回空字符串（不缓存）"]
     DB -->|"存在"| Save["写入 Redis TTL 300 秒"]
     Save --> Return
-    Update["更新 / 删除参数"] --> Del["删除对应 config:value:{key} 缓存"]
+    Update["新增 / 更新 / 删除参数"] --> Bump["递增 config:version，旧缓存整体失效"]
 ```
 
-- 读取缓存 TTL 300 秒；更新、删除参数时主动删除对应缓存 Key，保证修改立即生效。
-- 接口 `GET /system/configs/value/:key` 可供业务代码按 key 读取参数值；前端页面通常通过接口获取，而非硬编码。
+- 缓存 key 带全局版本号 `config:version`：参数任意变更时递增版本，旧缓存不再被读取，避免「读库回填」与更新并发写入旧值；单条缓存 TTL 300 秒。
+- 接口 `GET /system/configs/value/:key` 仅允许读取公开参数键（`site.name` / `site.description` / `site.record_no`），其余参数可能包含第三方密钥，必须通过带 `system:config:list` 权限的分页接口读取。

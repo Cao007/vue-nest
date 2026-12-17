@@ -5,13 +5,14 @@
 import { BusinessCode } from '@admin/shared';
 import { AppModule } from './app.module';
 import { BusinessException } from './common/exceptions/business.exception';
+import { assertProductionConfig } from './config/configuration';
 import { Logger, ValidationPipe, ValidationError } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { mkdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 
 /** 递归收集校验错误信息，优先返回中文提示 */
 function flattenValidationErrors(errors: ValidationError[], prefix = ''): string[] {
@@ -24,6 +25,9 @@ function flattenValidationErrors(errors: ValidationError[], prefix = ''): string
 }
 
 async function bootstrap(): Promise<void> {
+  // 生产环境先校验敏感配置（JWT 密钥、CORS），不合规直接失败，不带着默认值上线
+  assertProductionConfig();
+
   // 关闭默认 body 解析并在下方显式注册：大屏配置 JSON 可能超过默认 100kb 限制
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
   app.useBodyParser('json', { limit: '2mb' });
@@ -33,9 +37,16 @@ async function bootstrap(): Promise<void> {
   const port = configService.get<number>('app.port') ?? 3000;
   const prefix = configService.get<string>('app.apiPrefix') ?? 'api';
   const uploadDir = resolve(process.cwd(), configService.get<string>('storage.uploadDir') ?? 'uploads');
+  // 静态目录不能是进程工作目录本身或其上级目录，否则 /uploads/ 会把源码与 .env 一起对外暴露
+  const cwdFromUploadDir = relative(uploadDir, process.cwd());
+  if (cwdFromUploadDir === '' || !cwdFromUploadDir.startsWith('..')) {
+    throw new Error(`UPLOAD_DIR 不能指向项目根目录或其上级目录：${uploadDir}`);
+  }
   mkdirSync(uploadDir, { recursive: true });
 
   app.setGlobalPrefix(prefix);
+  // 按配置的跳数信任反向代理，req.ip 才能拿到真实客户端 IP（限流与审计日志依赖它）
+  app.set('trust proxy', configService.get<number>('app.trustProxyHops') ?? 1);
   const corsOrigin = configService.get<string>('app.corsOrigin') ?? '*';
   app.enableCors({
     // 支持单个域名或逗号分隔的多个域名；'*' 时回显请求 Origin，便于配合 credentials 使用
@@ -68,7 +79,9 @@ async function bootstrap(): Promise<void> {
       // whitelist 剔除 DTO 未声明字段；校验失败统一转成业务异常，走 BusinessCode.VALIDATION_FAILED
       whitelist: true,
       transform: true,
-      transformOptions: { enableImplicitConversion: true },
+      // 关闭隐式类型转换：它会把 "false"/"0" 之类字符串按 Boolean(value) 转成 true，导致开关类字段语义反转；
+      // 需要转换的字段一律在 DTO 上用 @Type / @Transform 显式声明
+      transformOptions: { enableImplicitConversion: false },
       exceptionFactory: (errors: ValidationError[]) => {
         const messages = flattenValidationErrors(errors);
         return new BusinessException(
@@ -101,4 +114,7 @@ async function bootstrap(): Promise<void> {
   }
 }
 
-void bootstrap();
+bootstrap().catch((error: unknown) => {
+  new Logger('Bootstrap').error(`服务启动失败：${(error as Error).message}`);
+  process.exit(1);
+});

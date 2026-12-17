@@ -16,7 +16,20 @@ import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
 import { Repository } from 'typeorm';
 import { CaptchaService } from './captcha.service';
+import { RateLimitService } from './rate-limit.service';
 import { ChangePasswordDto, LoginDto, RefreshTokenDto, UpdateProfileDto } from './dto/auth.dto';
+
+/** 登录接口按 IP 的限流：每分钟最多 20 次 */
+const LOGIN_RATE_WINDOW_SECONDS = 60;
+const LOGIN_RATE_LIMIT = 20;
+/** 同一 IP + 账号连续失败上限与锁定窗口（15 分钟），抵御密码爆破 */
+const LOGIN_FAIL_LIMIT = 5;
+const LOGIN_FAIL_WINDOW_SECONDS = 15 * 60;
+/** 刷新接口按 IP 的限流：每分钟最多 60 次 */
+const REFRESH_RATE_WINDOW_SECONDS = 60;
+const REFRESH_RATE_LIMIT = 60;
+/** 账号不存在时用于拉平耗时的占位散列（格式合法，校验必然失败） */
+const DUMMY_PASSWORD_HASH = `scrypt$${'0'.repeat(32)}${'0'.repeat(128)}`;
 
 export interface TokenPair {
   accessToken: string;
@@ -40,19 +53,41 @@ export class AuthService {
     private readonly redisService: RedisService,
     private readonly permissionService: PermissionService,
     private readonly captchaService: CaptchaService,
-    private readonly logService: LogService
+    private readonly logService: LogService,
+    private readonly rateLimitService: RateLimitService
   ) {}
 
-  /** 登录：验证码 -> 账号密码 -> 状态校验，成功后写入会话并记录登录日志（失败同样记录） */
+  /** 登录：限流 -> 验证码 -> 账号密码 -> 状态校验，成功后写入会话并记录登录日志（失败同样记录） */
   async login(dto: LoginDto, request: Request) {
-    await this.captchaService.verify(dto.captchaId, dto.captchaCode);
-
     const ip = getClientIp(request);
     const userAgent = getUserAgent(request);
+
+    // 按 IP 限流，避免高频撞库
+    await this.rateLimitService.assertWithin(
+      CacheKey.loginRate(ip),
+      LOGIN_RATE_WINDOW_SECONDS,
+      LOGIN_RATE_LIMIT,
+      '登录过于频繁，请稍后再试'
+    );
+    // 同一 IP + 账号连续失败达到上限即临时锁定；未知账号同样计数，避免借此区分账号是否存在
+    const failKey = CacheKey.loginFail(ip, dto.username);
+    if ((await this.redisService.getNumber(failKey)) >= LOGIN_FAIL_LIMIT) {
+      throw new BusinessException(
+        BusinessCode.LOGIN_FAILED,
+        `账号或密码错误次数过多，请 ${LOGIN_FAIL_WINDOW_SECONDS / 60} 分钟后再试`,
+        HttpStatus.TOO_MANY_REQUESTS
+      );
+    }
+
+    await this.captchaService.verify(dto.captchaId, dto.captchaCode);
+
     const user = await this.userRepository.findOne({ where: { username: dto.username } });
+    // 账号不存在时也跑一次散列校验拉平耗时，避免通过响应时间枚举账号
+    const matched = await verifyPassword(dto.password, user?.password ?? DUMMY_PASSWORD_HASH);
 
     // 账号不存在与密码错误返回同一提示，避免账号枚举
-    if (!user || !(await verifyPassword(dto.password, user.password))) {
+    if (!user || !matched) {
+      await this.rateLimitService.hit(failKey, LOGIN_FAIL_WINDOW_SECONDS);
       await this.logService.recordLogin({
         username: dto.username,
         ip,
@@ -83,6 +118,13 @@ export class AuthService {
     const tokens = await this.issueTokens(user, sessionId);
     // 会话 TTL 与 refreshToken 一致，refreshToken 失效则整体登录态失效
     await this.redisService.set(CacheKey.session(user.id), sessionId, this.refreshTtlSeconds());
+    // 会话起点标记：只在登录时写入、刷新时不续期，用于限制会话的绝对存活时间
+    await this.redisService.set(
+      CacheKey.sessionStart(user.id),
+      String(Date.now()),
+      this.sessionMaxAgeSeconds()
+    );
+    await this.rateLimitService.reset(failKey);
 
     await this.userRepository.update(user.id, { lastLoginAt: new Date(), lastLoginIp: ip });
     await this.logService.recordLogin({
@@ -104,7 +146,14 @@ export class AuthService {
     };
   }
 
-  async refresh(dto: RefreshTokenDto): Promise<TokenPair> {
+  async refresh(dto: RefreshTokenDto, request: Request): Promise<TokenPair> {
+    await this.rateLimitService.assertWithin(
+      CacheKey.refreshRate(getClientIp(request)),
+      REFRESH_RATE_WINDOW_SECONDS,
+      REFRESH_RATE_LIMIT,
+      '刷新过于频繁，请稍后再试'
+    );
+
     let payload: { sub: number; sid: string; type: string };
     try {
       payload = await this.jwtService.verifyAsync(dto.refreshToken, {
@@ -122,6 +171,10 @@ export class AuthService {
     if (!sessionId || sessionId !== payload.sid) {
       throw new UnauthorizedException('登录状态已失效，请重新登录');
     }
+    // 会话绝对有效期不随刷新续期：超过最长存活时间后必须重新登录，缩小 refreshToken 泄露后的可用窗口
+    if (!(await this.redisService.exists(CacheKey.sessionStart(payload.sub)))) {
+      throw new UnauthorizedException('登录已超过最长有效期，请重新登录');
+    }
 
     const user = await this.userRepository.findOne({ where: { id: payload.sub } });
     if (!user || user.status !== 1) {
@@ -135,7 +188,7 @@ export class AuthService {
   }
 
   async logout(userId: number): Promise<{ success: boolean }> {
-    await this.redisService.del(CacheKey.session(userId));
+    await this.redisService.del(CacheKey.session(userId), CacheKey.sessionStart(userId));
     return { success: true };
   }
 
@@ -184,7 +237,7 @@ export class AuthService {
 
     await this.userRepository.update(user.id, { password: await hashPassword(dto.newPassword) });
     // 修改密码后强制重新登录
-    await this.redisService.del(CacheKey.session(user.id));
+    await this.redisService.del(CacheKey.session(user.id), CacheKey.sessionStart(user.id));
     return { success: true };
   }
 
@@ -224,5 +277,9 @@ export class AuthService {
   private refreshTtlSeconds(): number {
     const refreshExpiresIn = this.configService.get<string>('jwt.refreshExpiresIn') ?? '7d';
     return parseDurationToSeconds(refreshExpiresIn);
+  }
+
+  private sessionMaxAgeSeconds(): number {
+    return parseDurationToSeconds(this.configService.get<string>('auth.sessionMaxAge') ?? '30d');
   }
 }

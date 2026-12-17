@@ -1,6 +1,7 @@
 import { SUPER_ADMIN_ROLE } from '@admin/shared';
 import { toPageResult } from '@/common/dto/page.dto';
 import { BusinessException } from '@/common/exceptions/business.exception';
+import { escapeLikeKeyword } from '@/common/utils/like.util';
 import { SysMenu } from '@/modules/menu/entities/menu.entity';
 import { PermissionService } from '@/modules/permission/permission.service';
 import { Injectable } from '@nestjs/common';
@@ -29,7 +30,7 @@ export class RoleService {
 
     if (query.keyword) {
       builder.andWhere('(role.name LIKE :keyword OR role.code LIKE :keyword)', {
-        keyword: `%${query.keyword}%`
+        keyword: `%${escapeLikeKeyword(query.keyword)}%`
       });
     }
     if (query.status !== undefined) {
@@ -108,15 +109,43 @@ export class RoleService {
    * 覆盖式保存角色的菜单/按钮授权（全量替换关联表），完成后刷新权限缓存版本。
    * 注意：不存在的 menuId 会被静默忽略。
    */
-  async assignMenus(id: number, dto: AssignMenusDto) {
+  async assignMenus(id: number, dto: AssignMenusDto, operatorId: number) {
     const role = await this.roleRepository.findOne({ where: { id }, relations: { menus: true } });
     if (!role) throw BusinessException.notFound('角色不存在');
 
     const menus = dto.menuIds.length > 0 ? await this.menuRepository.findBy({ id: In(dto.menuIds) }) : [];
+    await this.assertAssignableMenus(operatorId, menus);
+
     role.menus = menus;
     await this.roleRepository.save(role);
     await this.permissionService.bumpVersion();
     return { success: true };
+  }
+
+  /**
+   * 授权范围校验：非超管只能授予自己已拥有的菜单与按钮权限，
+   * 防止持有 system:role:assign-menu 的账号给自己所在角色勾选全部菜单实现提权（垂直越权）。
+   */
+  private async assertAssignableMenus(operatorId: number, menus: SysMenu[]): Promise<void> {
+    if (menus.length === 0) return;
+    const access = await this.permissionService.getUserAccess(operatorId);
+    if (access.isSuperAdmin) return;
+
+    const owned = await this.dataSource.query<Array<{ menu_id: number }>>(
+      `SELECT DISTINCT rm.menu_id AS menu_id
+         FROM sys_role_menu rm
+         INNER JOIN sys_user_role ur ON ur.role_id = rm.role_id
+         INNER JOIN sys_role r ON r.id = rm.role_id
+        WHERE ur.user_id = ? AND r.status = 1`,
+      [operatorId]
+    );
+    const ownedIds = new Set(owned.map((row) => Number(row.menu_id)));
+    const exceeded = menus.filter((menu) => !ownedIds.has(menu.id));
+    if (exceeded.length > 0) {
+      throw BusinessException.forbidden(
+        `不能授予自己不具备的菜单权限：${exceeded.map((menu) => menu.name).join('、')}`
+      );
+    }
   }
 
   /** 直接查关联表统计用户数，避免加载用户实体 */

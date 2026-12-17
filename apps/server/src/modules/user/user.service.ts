@@ -2,6 +2,7 @@ import { SUPER_ADMIN_ROLE } from '@admin/shared';
 import { toPageResult } from '@/common/dto/page.dto';
 import { BusinessException } from '@/common/exceptions/business.exception';
 import { CacheKey } from '@/common/utils/cache-key';
+import { escapeLikeKeyword } from '@/common/utils/like.util';
 import { hashPassword } from '@/common/utils/password.util';
 import { PermissionService } from '@/modules/permission/permission.service';
 import { SysRole } from '@/modules/role/entities/role.entity';
@@ -34,7 +35,7 @@ export class UserService {
       builder.andWhere(
         '(user.username LIKE :keyword OR user.nickname LIKE :keyword OR user.phone LIKE :keyword)',
         {
-          keyword: `%${query.keyword}%`
+          keyword: `%${escapeLikeKeyword(query.keyword)}%`
         }
       );
     }
@@ -62,9 +63,7 @@ export class UserService {
 
     const { roleIds, password, ...rest } = dto;
     const roles = await this.resolveRoles(roleIds);
-    if (roles.some((role) => role.code === SUPER_ADMIN_ROLE)) {
-      await this.assertOperatorSuperAdmin(operatorId, '只有超级管理员可以分配超级管理员角色');
-    }
+    await this.assertAssignableRoles(operatorId, roles);
     const user = this.userRepository.create({
       ...rest,
       password: await hashPassword(password),
@@ -103,7 +102,7 @@ export class UserService {
     await this.userRepository.save(user);
     // 禁用账号后立即清除会话，避免已签发的 accessToken 在有效期内继续访问
     if (status === 0) {
-      await this.redisService.del(CacheKey.session(id));
+      await this.redisService.del(CacheKey.session(id), CacheKey.sessionStart(id));
     }
     await this.permissionService.bumpVersion();
 
@@ -127,7 +126,7 @@ export class UserService {
 
     await this.userRepository.remove(user);
     // 用户角色关联随删除 CASCADE 清理；主动清会话避免已签发 token 继续访问
-    await this.redisService.del(CacheKey.session(id));
+    await this.redisService.del(CacheKey.session(id), CacheKey.sessionStart(id));
     await this.permissionService.bumpVersion();
     return { success: true };
   }
@@ -141,7 +140,7 @@ export class UserService {
 
     await this.userRepository.update(id, { password: await hashPassword(password) });
     // 重置密码后让该用户已登录的会话立即失效
-    await this.redisService.del(CacheKey.session(id));
+    await this.redisService.del(CacheKey.session(id), CacheKey.sessionStart(id));
     return { success: true };
   }
 
@@ -156,6 +155,7 @@ export class UserService {
     }
 
     const roles = await this.resolveRoles(dto.roleIds);
+    await this.assertAssignableRoles(operatorId, roles);
     const grantsSuperAdmin = roles.some((role) => role.code === SUPER_ADMIN_ROLE);
     if (grantsSuperAdmin && !operatorIsSuperAdmin) {
       throw BusinessException.business('只有超级管理员可以分配超级管理员角色');
@@ -181,6 +181,30 @@ export class UserService {
   /** 内置 admin 与拥有超级管理员角色的账号受保护，仅超级管理员可管理 */
   private isProtectedAccount(user: SysUser): boolean {
     return user.username === 'admin' || (user.roles ?? []).some((role) => role.code === SUPER_ADMIN_ROLE);
+  }
+
+  /**
+   * 授权范围校验：非超管只能分配自己已拥有的角色，
+   * 防止持有 system:user:assign-role 的账号把更高权限的角色授给自己或他人（垂直越权）。
+   */
+  private async assertAssignableRoles(operatorId: number, roles: SysRole[]): Promise<void> {
+    if (roles.length === 0) return;
+    if (await this.isOperatorSuperAdmin(operatorId)) return;
+
+    if (roles.some((role) => role.code === SUPER_ADMIN_ROLE)) {
+      throw BusinessException.business('只有超级管理员可以分配超级管理员角色');
+    }
+    const operator = await this.userRepository.findOne({
+      where: { id: operatorId },
+      relations: { roles: true }
+    });
+    const ownedIds = new Set((operator?.roles ?? []).map((role) => role.id));
+    const exceeded = roles.filter((role) => !ownedIds.has(role.id));
+    if (exceeded.length > 0) {
+      throw BusinessException.forbidden(
+        `不能分配自己不具备的角色：${exceeded.map((role) => role.name).join('、')}`
+      );
+    }
   }
 
   private async isOperatorSuperAdmin(operatorId: number): Promise<boolean> {

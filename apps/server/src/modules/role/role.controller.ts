@@ -1,4 +1,5 @@
 import { Log, Perms } from '@/common/decorators/auth.decorators';
+import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AssignMenusDto, CreateRoleDto, QueryRoleDto, UpdateRoleDto } from './dto/role.dto';
@@ -63,7 +64,11 @@ export class RoleController {
   @Perms('system:role:assign-menu')
   @Log('角色管理', '分配菜单权限')
   @ApiOperation({ summary: '给角色分配菜单权限' })
-  assignMenus(@Param('id', ParseIntPipe) id: number, @Body() dto: AssignMenusDto) {
-    return this.roleService.assignMenus(id, dto);
+  assignMenus(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AssignMenusDto,
+    @CurrentUser('userId') operatorId: number
+  ) {
+    return this.roleService.assignMenus(id, dto, operatorId);
   }
 }

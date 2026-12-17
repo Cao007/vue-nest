@@ -18,9 +18,9 @@ export class ConfigController {
     return this.configService.list(query);
   }
 
-  /** 不挂 @Perms：登录用户即可读取，供前端获取站点标题等公开参数 */
+  /** 不挂 @Perms：登录用户即可读取，但仅限站点信息等公开参数键，其余参数需走带权限的分页接口 */
   @Get('value/:key')
-  @ApiOperation({ summary: '按 key 获取参数值（登录即可访问）' })
+  @ApiOperation({ summary: '按 key 获取公开参数值（仅站点信息等公开键）' })
   getValue(@Param('key') key: string) {
     return this.configService.getValue(key);
   }

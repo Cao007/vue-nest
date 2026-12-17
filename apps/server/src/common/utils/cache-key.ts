@@ -7,6 +7,18 @@ export const CacheKey = {
   session: (userId: number) => `auth:session:${userId}`,
   /** 图形验证码 */
   captcha: (captchaId: string) => `auth:captcha:${captchaId}`,
+  /** 单个验证码的校验次数，超过上限即作废 */
+  captchaTry: (captchaId: string) => `auth:captcha-try:${captchaId}`,
+  /** 验证码接口按 IP 的频率计数 */
+  captchaRate: (ip: string) => `auth:rl:captcha:${ip}`,
+  /** 登录接口按 IP 的频率计数 */
+  loginRate: (ip: string) => `auth:rl:login:${ip}`,
+  /** 登录失败计数：IP + 账号维度，连续失败达到上限即临时锁定 */
+  loginFail: (ip: string, username: string) => `auth:login-fail:${ip}:${username}`,
+  /** 刷新接口按 IP 的频率计数 */
+  refreshRate: (ip: string) => `auth:rl:refresh:${ip}`,
+  /** 会话起点标记：存在即表示会话未超过绝对最长存活时间 */
+  sessionStart: (userId: number) => `auth:session-start:${userId}`,
   /** 权限缓存版本号 */
   permVersion: 'perm:version',
   /** 用户权限快照 */
@@ -15,6 +27,8 @@ export const CacheKey = {
   dictVersion: 'dict:version',
   /** 字典数据 */
   dictData: (code: string, version: number | string) => `dict:data:${code}:v${version}`,
-  /** 系统参数值 */
-  configValue: (key: string) => `config:value:${key}`
+  /** 参数缓存版本号 */
+  configVersion: 'config:version',
+  /** 系统参数值（带版本号：参数任意变更后版本递增，旧缓存自然失效，避免读库回填竞态） */
+  configValue: (key: string, version: number | string) => `config:value:${key}:v${version}`
 } as const;

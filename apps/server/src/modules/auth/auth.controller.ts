@@ -1,5 +1,6 @@
 import { Log, Public } from '@/common/decorators/auth.decorators';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
+import { getClientIp } from '@/common/utils/request.util';
 import { Body, Controller, Get, Post, Put, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
@@ -19,8 +20,8 @@ export class AuthController {
   @Public()
   @Get('captcha')
   @ApiOperation({ summary: '获取图形验证码' })
-  getCaptcha() {
-    return this.captchaService.create();
+  getCaptcha(@Req() request: Request) {
+    return this.captchaService.create(getClientIp(request));
   }
 
   @Public()
@@ -33,8 +34,8 @@ export class AuthController {
   @Public()
   @Post('refresh')
   @ApiOperation({ summary: '刷新访问令牌' })
-  refresh(@Body() dto: RefreshTokenDto) {
-    return this.authService.refresh(dto);
+  refresh(@Body() dto: RefreshTokenDto, @Req() request: Request) {
+    return this.authService.refresh(dto, request);
   }
 
   @ApiBearerAuth()

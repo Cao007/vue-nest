@@ -48,17 +48,18 @@ pnpm dev
 
 `apps/server/.env.example` 内含逐项注释，关键项如下（完整清单以该文件为准）：
 
-| 分组   | 变量                                                                   | 说明                                                  |
-| ------ | ---------------------------------------------------------------------- | ----------------------------------------------------- |
-| 应用   | `NODE_ENV` / `PORT` / `API_PREFIX` / `CORS_ORIGIN` / `SWAGGER_ENABLED` | 运行环境、端口、全局前缀、跨域来源、Swagger 开关      |
-| MySQL  | `DB_*`                                                                 | 连接信息；`DB_SYNCHRONIZE=true` 仅用于开发期自动建表  |
-| Redis  | `REDIS_*`                                                              | 会话、验证码、权限缓存、队列共用                      |
-| JWT    | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET`                             | 两套密钥必须不同，生产环境务必替换                    |
-| JWT    | `JWT_ACCESS_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN`                     | 支持 `2h`、`7d` 等写法                                |
-| 验证码 | `CAPTCHA_ENABLED`                                                      | 是否开启登录图形验证码；接口冒烟要求为 `false`        |
-| 存储   | `STORAGE_TYPE`                                                         | `local` 本地磁盘 / `oss` 对象存储（默认对接 RustFS）  |
-| 存储   | `UPLOAD_DIR` / `UPLOAD_MAX_SIZE`                                       | 本地上传目录与单文件大小上限（默认 10MB）             |
-| 存储   | `OSS_*`                                                                | 对象存储 endpoint / bucket / 密钥、公读策略、访问域名 |
+| 分组   | 变量                                                                   | 说明                                                          |
+| ------ | ---------------------------------------------------------------------- | ------------------------------------------------------------- |
+| 应用   | `NODE_ENV` / `PORT` / `API_PREFIX` / `CORS_ORIGIN` / `SWAGGER_ENABLED` | 运行环境、端口、全局前缀、跨域来源、Swagger 开关              |
+| MySQL  | `DB_*`                                                                 | 连接信息；`DB_SYNCHRONIZE=true` 仅用于开发期自动建表          |
+| Redis  | `REDIS_*`                                                              | 会话、验证码、权限缓存、队列共用                              |
+| JWT    | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET`                             | 两套密钥必须不同，生产环境务必替换                            |
+| JWT    | `JWT_ACCESS_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN`                     | 支持 `2h`、`7d` 等写法                                        |
+| 验证码 | `CAPTCHA_ENABLED`                                                      | 是否开启登录图形验证码；接口冒烟要求为 `false`                |
+| 会话   | `TRUST_PROXY_HOPS` / `SESSION_MAX_AGE`                                 | 信任的反向代理跳数（决定真实客户端 IP）、会话绝对最长存活时间 |
+| 存储   | `STORAGE_TYPE`                                                         | `local` 本地磁盘 / `oss` 对象存储（默认对接 RustFS）          |
+| 存储   | `UPLOAD_DIR` / `UPLOAD_MAX_SIZE`                                       | 本地上传目录与单文件大小上限（默认 10MB）                     |
+| 存储   | `OSS_*`                                                                | 对象存储 endpoint / bucket / 密钥、公读策略、访问域名         |
 
 ## 常用脚本
 
