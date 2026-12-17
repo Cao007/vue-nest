@@ -22,6 +22,8 @@ apps/server/uploads/
 logs/
 *.log
 coverage/
+# 代码生成器的本地记录与文件备份
+.codegen/
 
 # 编辑器 / 系统
 .DS_Store

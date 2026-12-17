@@ -1,0 +1,29 @@
+{
+  "name": "@admin/codegen",
+  "version": "0.1.0",
+  "private": true,
+  "description": "模型驱动的代码生成引擎：Schema 推断、TS 模板渲染、AST 锚点合并与写入回滚",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "admin-codegen": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "pnpm build && node dist/__tests__/codegen.test.js"
+  },
+  "dependencies": {
+    "@admin/shared": "workspace:*",
+    "fflate": "^0.8.4",
+    "prettier": "^3.10.3",
+    "ts-morph": "^28.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "catalog:"
+  }
+}

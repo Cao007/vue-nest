@@ -88,3 +88,5 @@ export const MAX_EXCEL_IMPORT_ROWS = 2000;
 
 /** 单次 Excel 导出最大数据行数（超出请缩小筛选范围，后续可替换为异步导出） */
 export const MAX_EXCEL_EXPORT_ROWS = 5000;
+
+export * from './codegen';

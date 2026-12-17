@@ -315,6 +315,50 @@ const MENU_SEEDS: MenuSeed[] = [
   },
 
   {
+    key: 'system-generator',
+    parentKey: 'system',
+    name: '代码生成',
+    type: 'menu',
+    path: '/system/generator',
+    component: 'system/generator/index',
+    icon: 'MagicStick',
+    permission: 'system:generator:list',
+    sort: 7
+  },
+  {
+    key: 'system-generator-preview',
+    parentKey: 'system-generator',
+    name: '预览生成',
+    type: 'button',
+    permission: 'system:generator:preview',
+    sort: 1
+  },
+  {
+    key: 'system-generator-apply',
+    parentKey: 'system-generator',
+    name: '写入项目',
+    type: 'button',
+    permission: 'system:generator:apply',
+    sort: 2
+  },
+  {
+    key: 'system-generator-download',
+    parentKey: 'system-generator',
+    name: '下载代码',
+    type: 'button',
+    permission: 'system:generator:download',
+    sort: 3
+  },
+  {
+    key: 'system-generator-rollback',
+    parentKey: 'system-generator',
+    name: '撤销生成',
+    type: 'button',
+    permission: 'system:generator:rollback',
+    sort: 4
+  },
+
+  {
     key: 'log',
     name: '日志管理',
     type: 'dir',

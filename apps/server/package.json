@@ -15,6 +15,7 @@
     "migration:show": "typeorm migration:show -d dist/database/data-source.js"
   },
   "dependencies": {
+    "@admin/codegen": "workspace:*",
     "@admin/shared": "workspace:*",
     "@aws-sdk/client-s3": "^3.1191.0",
     "@nestjs/bullmq": "^11.0.5",

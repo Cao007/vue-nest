@@ -12,6 +12,7 @@ const MENU_TITLE_KEYS: Record<string, string> = {
   '/system/dict': 'menu.systemDict',
   '/system/config': 'menu.systemConfig',
   '/system/job': 'menu.systemJob',
+  '/system/generator': 'menu.systemGenerator',
   '/log': 'menu.log',
   '/log/operation': 'menu.logOperation',
   '/log/login': 'menu.logLogin'

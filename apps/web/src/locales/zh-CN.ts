@@ -20,6 +20,7 @@ export default {
     systemDict: '数据字典',
     systemConfig: '参数配置',
     systemJob: '定时任务',
+    systemGenerator: '代码生成',
     log: '日志管理',
     logOperation: '操作日志',
     logLogin: '登录日志'
@@ -385,6 +386,115 @@ export default {
         remark: '备注',
         createdAt: '创建时间',
         actions: '操作'
+      }
+    },
+
+    generator: {
+      keywordPlaceholder: '表名 / 注释',
+      generate: '生成代码',
+      records: '生成记录',
+      recordsTitle: '生成记录',
+      recordsEmpty: '暂无生成记录',
+      recordApplied: '已写入',
+      recordRolledBack: '已撤销',
+      rollback: '撤销',
+      rollbackConfirm: '确定撤销本次生成吗？将恢复被修改的文件并删除新建文件。',
+      rollbackSuccess: '已撤销本次生成',
+      workbenchTitle: '代码生成 - {table}',
+      columns: {
+        name: '表名',
+        comment: '描述',
+        engine: '存储引擎',
+        columns: '字段数',
+        tableRows: '行数',
+        createdAt: '创建时间',
+        actions: '操作'
+      },
+      recordColumns: {
+        resource: '资源',
+        table: '数据表',
+        time: '生成时间',
+        status: '状态',
+        actions: '操作'
+      },
+      steps: {
+        basic: '基础配置',
+        fields: '字段配置',
+        preview: '预览生成'
+      },
+      basic: {
+        tableName: '表名',
+        businessName: '业务名',
+        businessNameEn: '英文业务名',
+        moduleName: '模块标识',
+        moduleNameTip: '同时作为权限前缀与页面目录，如 system / business',
+        resourceName: '资源标识',
+        resourceNameTip: '短横线命名，如 product-type',
+        entityName: '实体类名',
+        entityNameTip: '大驼峰命名，如 ProductType',
+        apiPath: '接口路径',
+        apiPathTip: '小写分段路径，如 system/products',
+        routePath: '路由地址',
+        routePathTip: '以 / 开头，如 /system/product',
+        parentMenu: '上级菜单',
+        parentMenuPlaceholder: '不选择则为顶级菜单',
+        menuIcon: '菜单图标',
+        menuSort: '菜单排序',
+        required: '请输入{field}',
+        patternTip: '格式不符合要求'
+      },
+      fields: {
+        tip: '勾选列表/查询/表单可控制生成的代码范围；系统字段不可修改。',
+        columnName: '列名',
+        name: '字段名',
+        label: '中文标签',
+        labelEn: '英文标签',
+        component: '表单组件',
+        list: '列表',
+        query: '查询',
+        form: '表单',
+        required: '必填',
+        systemField: '系统字段',
+        invalidTip: '请检查字段名（小驼峰且唯一）与标签（不能为空）',
+        components: {
+          input: '输入框',
+          textarea: '多行文本',
+          number: '数字',
+          switch: '开关',
+          datetime: '日期时间'
+        }
+      },
+      preview: {
+        refresh: '刷新预览',
+        copy: '复制代码',
+        copied: '已复制到剪贴板',
+        copyFailed: '复制失败，请手动选择代码复制',
+        download: '下载 ZIP',
+        downloadSuccess: '下载成功',
+        apply: '写入项目',
+        applyConfirm: '将修改或新建项目源码文件，确定继续吗？',
+        applyConflictConfirm: '存在冲突文件（已存在且非生成产物），继续将覆盖这些文件，确定吗？',
+        applySuccess: '已写入 {count} 个文件，请执行 pnpm seed 同步菜单与权限并重启服务',
+        applyDisabledTip: '当前环境仅支持预览与下载，禁止直接写入源码',
+        warnings: '注意事项',
+        files: '文件列表',
+        viewDiff: '差异',
+        viewFull: '完整代码',
+        noFile: '请选择左侧文件查看代码',
+        rollbackLast: '撤销本次生成',
+        emptyPreview: '暂无生成结果',
+        status: {
+          create: '新增',
+          update: '修改',
+          unchanged: '无变化',
+          conflict: '冲突'
+        }
+      },
+      drawer: {
+        cancel: '取消',
+        prev: '上一步',
+        next: '下一步',
+        close: '关闭'
       }
     },
 

@@ -9,6 +9,7 @@ apps/server/uploads/
 logs/
 *.log
 *.tsbuildinfo
+.codegen/
 
 # 生成产物（由 pnpm openapi:export 从 Swagger 生成，保持原样便于与 Apifox 对比）
 docs/openapi.json

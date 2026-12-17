@@ -9,12 +9,15 @@
     "pnpm": ">=9.0.0"
   },
   "scripts": {
-    "dev": "pnpm shared:build && pnpm -r --parallel --filter=./apps/* dev",
+    "dev": "pnpm shared:build && pnpm codegen:build && pnpm -r --parallel --filter=./apps/* dev",
     "dev:web": "pnpm --filter @admin/web dev",
     "dev:server": "pnpm --filter @admin/server dev",
     "shared:build": "pnpm --filter @admin/shared build",
+    "codegen:build": "pnpm --filter @admin/codegen build",
     "build": "pnpm -r build",
-    "typecheck": "pnpm shared:build && pnpm -r typecheck",
+    "typecheck": "pnpm shared:build && pnpm codegen:build && pnpm -r typecheck",
+    "gen": "node packages/codegen/dist/cli.js",
+    "test:codegen": "pnpm --filter @admin/codegen test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",

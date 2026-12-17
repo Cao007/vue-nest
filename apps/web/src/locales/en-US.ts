@@ -22,6 +22,7 @@ const enUS: MessageSchema = {
     systemDict: 'Dictionaries',
     systemConfig: 'Settings',
     systemJob: 'Scheduled Jobs',
+    systemGenerator: 'Code Generator',
     log: 'Logs',
     logOperation: 'Operation Logs',
     logLogin: 'Login Logs'
@@ -390,6 +391,119 @@ const enUS: MessageSchema = {
         remark: 'Remark',
         createdAt: 'Created At',
         actions: 'Actions'
+      }
+    },
+
+    generator: {
+      keywordPlaceholder: 'Table name / comment',
+      generate: 'Generate Code',
+      records: 'Generation Records',
+      recordsTitle: 'Generation Records',
+      recordsEmpty: 'No generation records',
+      recordApplied: 'Applied',
+      recordRolledBack: 'Rolled Back',
+      rollback: 'Rollback',
+      rollbackConfirm:
+        'Roll back this generation? Modified files will be restored and created files removed.',
+      rollbackSuccess: 'Rolled back successfully',
+      workbenchTitle: 'Code Generation - {table}',
+      columns: {
+        name: 'Table',
+        comment: 'Description',
+        engine: 'Engine',
+        columns: 'Columns',
+        tableRows: 'Rows',
+        createdAt: 'Created At',
+        actions: 'Actions'
+      },
+      recordColumns: {
+        resource: 'Resource',
+        table: 'Table',
+        time: 'Generated At',
+        status: 'Status',
+        actions: 'Actions'
+      },
+      steps: {
+        basic: 'Basic Config',
+        fields: 'Field Config',
+        preview: 'Preview & Generate'
+      },
+      basic: {
+        tableName: 'Table Name',
+        businessName: 'Business Name',
+        businessNameEn: 'English Name',
+        moduleName: 'Module Key',
+        moduleNameTip: 'Used as permission prefix and page folder, e.g. system / business',
+        resourceName: 'Resource Key',
+        resourceNameTip: 'Kebab-case, e.g. product-type',
+        entityName: 'Entity Class',
+        entityNameTip: 'PascalCase, e.g. ProductType',
+        apiPath: 'API Prefix',
+        apiPathTip: 'Lowercase segment path, e.g. system/products',
+        routePath: 'Route Path',
+        routePathTip: 'Starts with /, e.g. /system/product',
+        parentMenu: 'Parent Menu',
+        parentMenuPlaceholder: 'Leave empty for top-level menu',
+        menuIcon: 'Menu Icon',
+        menuSort: 'Menu Order',
+        required: 'Please enter {field}',
+        patternTip: 'Invalid format'
+      },
+      fields: {
+        tip: 'Toggle list/query/form to control generated code; system fields are read-only.',
+        columnName: 'Column',
+        name: 'Field',
+        label: 'Chinese Label',
+        labelEn: 'English Label',
+        component: 'Component',
+        list: 'List',
+        query: 'Query',
+        form: 'Form',
+        required: 'Required',
+        systemField: 'System',
+        invalidTip: 'Please check field names (camelCase, unique) and labels (must not be empty)',
+        components: {
+          input: 'Input',
+          textarea: 'Textarea',
+          number: 'Number',
+          switch: 'Switch',
+          datetime: 'Datetime'
+        }
+      },
+      preview: {
+        refresh: 'Refresh Preview',
+        copy: 'Copy Code',
+        copied: 'Copied to clipboard',
+        copyFailed: 'Copy failed, please copy manually',
+        download: 'Download ZIP',
+        downloadSuccess: 'Downloaded successfully',
+        apply: 'Write to Project',
+        applyConfirm: 'This will modify or create source files. Continue?',
+        applyConflictConfirm:
+          'Conflicting files exist (existing files not generated). Continue will overwrite them. Continue?',
+        applySuccess:
+          'Wrote {count} files. Run pnpm seed to sync menus and permissions, then restart the server.',
+        applyDisabledTip:
+          'Current environment only allows preview and download, writing source files is disabled',
+        warnings: 'Notes',
+        files: 'Files',
+        viewDiff: 'Diff',
+        viewFull: 'Full Code',
+        noFile: 'Select a file on the left to view code',
+        rollbackLast: 'Rollback This Generation',
+        emptyPreview: 'No generated files',
+        status: {
+          create: 'New',
+          update: 'Modified',
+          unchanged: 'Unchanged',
+          conflict: 'Conflict'
+        }
+      },
+      drawer: {
+        cancel: 'Cancel',
+        prev: 'Previous',
+        next: 'Next',
+        close: 'Close'
       }
     },
 

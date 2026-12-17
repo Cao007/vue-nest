@@ -8,6 +8,7 @@ import { SystemConfigModule } from '@/modules/config/config.module';
 import { DashboardModule } from '@/modules/dashboard/dashboard.module';
 import { DictModule } from '@/modules/dict/dict.module';
 import { FileModule } from '@/modules/file/file.module';
+import { GeneratorModule } from '@/modules/generator/generator.module';
 import { HealthModule } from '@/modules/health/health.module';
 import { JobModule } from '@/modules/job/job.module';
 import { LogModule } from '@/modules/log/log.module';
@@ -75,6 +76,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
     SystemConfigModule,
     LogModule,
     FileModule,
+    GeneratorModule,
     JobModule,
     DashboardModule,
     HealthModule
