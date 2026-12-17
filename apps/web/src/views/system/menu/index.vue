@@ -92,13 +92,13 @@
         <el-form-item v-if="form.type !== 'button'" :label="t('system.menu.path')" prop="path">
           <el-input v-model="form.path" :placeholder="t('system.menu.pathPlaceholder')" />
         </el-form-item>
-        <el-form-item v-if="form.type === 'menu'" :label="t('system.menu.component')">
+        <el-form-item v-if="form.type === 'menu'" :label="t('system.menu.component')" prop="component">
           <el-input v-model="form.component" :placeholder="t('system.menu.componentPlaceholder')" />
         </el-form-item>
         <el-form-item v-if="form.type !== 'button'" :label="t('system.menu.icon')">
           <IconPicker v-model="form.icon" />
         </el-form-item>
-        <el-form-item v-if="form.type === 'button'" :label="t('system.menu.permission')">
+        <el-form-item v-if="form.type === 'button'" :label="t('system.menu.permission')" prop="permission">
           <el-input v-model="form.permission" :placeholder="t('system.menu.permissionPlaceholder')" />
         </el-form-item>
         <el-form-item :label="t('common.sort')">
@@ -220,13 +220,22 @@ const dialogTitle = computed(() => {
 });
 
 // 校验规则依赖 t()，使用 computed 保证切换语言后提示同步更新；按钮类型无路由路径，跳过 path 必填
+// component（页面类型）与 permission（按钮类型）后端同样强制要求，前端同步必填避免提交后才报错
 const formRules = computed<FormRules>(() => ({
   name: [{ required: true, message: t('system.menu.nameRequired'), trigger: 'blur' }],
   type: [{ required: true, message: t('system.menu.typeRequired'), trigger: 'change' }],
   path:
     form.type === 'button'
       ? []
-      : [{ required: true, message: t('system.menu.pathRequired'), trigger: 'blur' }]
+      : [{ required: true, message: t('system.menu.pathRequired'), trigger: 'blur' }],
+  component:
+    form.type === 'menu'
+      ? [{ required: true, message: t('system.menu.componentRequired'), trigger: 'blur' }]
+      : [],
+  permission:
+    form.type === 'button'
+      ? [{ required: true, message: t('system.menu.permissionRequired'), trigger: 'blur' }]
+      : []
 }));
 
 /** 按钮节点不能作为父级 */

@@ -241,5 +241,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('click', handleDocumentClick);
   document.removeEventListener('keydown', handleKeydown);
+  // 拖拽中途离开页面时 pointerup 不会再触发，必须在卸载时把挂在 document 上的拖拽监听一并移除
+  document.removeEventListener('pointermove', handlePointerMove);
+  document.removeEventListener('pointerup', handlePointerUp);
+  document.removeEventListener('pointercancel', handlePointerUp);
 });
 </script>

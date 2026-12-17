@@ -219,6 +219,8 @@ watch([locale, () => appStore.dark], () => {
 });
 
 onMounted(async () => {
+  // resize 监听必须在 await 之前注册：加载期间离开页面时 onBeforeUnmount 已经执行过，之后再注册就会泄漏
+  window.addEventListener('resize', resizeChart);
   loading.value = true;
   try {
     // 概览与最近登录互不依赖，并行请求减少首屏等待；无日志权限时不发请求避免 403
@@ -232,7 +234,6 @@ onMounted(async () => {
     loading.value = false;
   }
   await loadTrend();
-  window.addEventListener('resize', resizeChart);
   // 侧边栏折叠 / 展开会改变容器宽度（不触发 window resize），用 ResizeObserver 让图表自适应
   if (chartRef.value) {
     chartObserver = new ResizeObserver(resizeChart);

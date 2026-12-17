@@ -42,6 +42,8 @@ export const useDictStore = defineStore('dict', () => {
   /** 清空缓存（字典数据被修改后调用以重新拉取） */
   function clear(): void {
     cache.value = {};
+    // 同步清掉在途请求，否则旧请求返回后会把已过期的数据重新写回缓存
+    loading.value = {};
   }
 
   return { cache, load, find, label, tagType, clear };

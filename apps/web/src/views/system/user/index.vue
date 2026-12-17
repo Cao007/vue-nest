@@ -179,7 +179,12 @@
     </el-dialog>
 
     <!-- 重置密码 -->
-    <el-dialog v-model="passwordDialogVisible" :title="t('system.user.resetTitle')" width="420px">
+    <el-dialog
+      v-model="passwordDialogVisible"
+      :title="t('system.user.resetTitle')"
+      width="420px"
+      destroy-on-close
+    >
       <el-form ref="passwordFormRef" :model="passwordForm" :rules="passwordRules" label-width="100px">
         <el-form-item :label="t('system.user.username')">
           <span>{{ currentRow?.username }}</span>
@@ -485,6 +490,8 @@ async function handleDelete(row: UserItem): Promise<void> {
   }
   await deleteUser(row.id);
   ElMessage.success(t('common.deleteSuccess'));
+  // 删除最后一条后回退一页，避免停留在空页
+  if (list.value.length === 1 && query.page > 1) query.page -= 1;
   await loadData();
 }
 

@@ -20,11 +20,11 @@ export const constantRoutes: RouteRecordRaw[] = [
     children: []
   },
   {
-    // 大屏编辑器独立全屏布局，不挂在 Layout 下；仍需登录
+    // 大屏编辑器独立全屏布局，不挂在 Layout 下；仍需登录，且需要与列表页「编辑」按钮一致的权限（守卫校验 meta.perms）
     path: '/screen/editor/:id',
     name: 'ScreenEditor',
     component: () => import('@/views/screen/editor.vue'),
-    meta: { title: 'route.screenEditor', hidden: true }
+    meta: { title: 'route.screenEditor', hidden: true, perms: 'system:screen:update' }
   },
   {
     // 大屏公开分享页：meta.public 让路由守卫免登录放行

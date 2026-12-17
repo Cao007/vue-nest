@@ -571,7 +571,9 @@ async function handleTypeSubmit(): Promise<void> {
     // 字典数据被业务页面按编码缓存，任何写操作后都要清空全局缓存，保证下次读取到最新值
     dictStore.clear();
     await loadTypes();
-    // 类型名称/编码可能已变化，若右侧正在查看该类型需同步刷新字典项
+    // 类型名称/编码可能已变化，按 id 重新定位选中项，避免右侧标题仍显示旧名称/编码
+    const selectedId = selectedType.value?.id;
+    selectedType.value = selectedId ? (types.value.find((item) => item.id === selectedId) ?? null) : null;
     if (selectedType.value) await loadItems();
   } finally {
     submitting.value = false;
@@ -596,6 +598,8 @@ async function handleTypeDelete(row: DictTypeItem): Promise<void> {
     selectedType.value = null;
     items.value = [];
   }
+  // 删除最后一条后回退一页，避免停留在空页
+  if (types.value.length === 1 && query.page > 1) query.page -= 1;
   await loadTypes();
 }
 

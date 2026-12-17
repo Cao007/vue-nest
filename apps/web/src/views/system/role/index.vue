@@ -63,7 +63,13 @@
         >
           {{ t('system.role.assignMenu') }}
         </el-button>
-        <el-button v-perms="'system:role:delete'" link type="danger" @click="handleDelete(row as RoleItem)">
+        <el-button
+          v-perms="'system:role:delete'"
+          link
+          type="danger"
+          :disabled="row.code === 'super_admin'"
+          @click="handleDelete(row as RoleItem)"
+        >
           {{ t('common.delete') }}
         </el-button>
       </template>
@@ -380,6 +386,8 @@ async function handleDelete(row: RoleItem): Promise<void> {
   }
   await deleteRole(row.id);
   ElMessage.success(t('common.deleteSuccess'));
+  // 删除最后一条后回退一页，避免停留在空页
+  if (list.value.length === 1 && query.page > 1) query.page -= 1;
   await loadData();
 }
 

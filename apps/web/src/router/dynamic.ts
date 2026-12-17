@@ -8,6 +8,7 @@ const viewModules = import.meta.glob<{ default: Component }>('../views/**/*.vue'
 /**
  * 把后端菜单拍平成 Layout 的子路由：
  * - 路径直接使用后端配置的绝对路径，避免多级菜单嵌套带来的相对路径换算问题；
+ * - path 必须是以 / 开头的静态路径，含 : 或 * 时会被 vue-router 当作参数/通配段，可能与静态路由冲突，因此跳过并告警；
  * - component 字段按 `views/<component>.vue` 或 `views/<component>/index.vue` 两种约定查找，找不到时仅告警并跳过，不阻断其余路由；
  * - button 类型只代表权限点，不生成路由；路由 name 统一为 Menu{id} 以避免与菜单同名冲突。
  */
@@ -25,6 +26,10 @@ export function buildDynamicRoutes(menus: MenuItem[]): RouteRecordRaw[] {
 
         if (!loader) {
           console.warn(`[router] 未找到菜单 ${item.name} 对应的组件：${item.component}`);
+        } else if (!item.path.startsWith('/') || item.path.includes(':') || item.path.includes('*')) {
+          console.warn(
+            `[router] 菜单 ${item.name} 的路由地址不合法（需以 / 开头且不含 : 与 *），已跳过：${item.path}`
+          );
         } else {
           routes.push({
             path: item.path,

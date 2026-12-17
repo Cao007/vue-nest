@@ -149,6 +149,8 @@ async function loadCaptcha(): Promise<void> {
 }
 
 async function handleSubmit(): Promise<void> {
+  // 连按回车会并发触发多次登录，提交中直接短路
+  if (loading.value) return;
   if (!formRef.value) return;
   const valid = await formRef.value.validate().catch(() => false);
   if (!valid) return;

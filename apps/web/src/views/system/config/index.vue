@@ -272,6 +272,8 @@ async function handleDelete(row: SystemConfigItem): Promise<void> {
   }
   await deleteConfig(row.id);
   ElMessage.success(t('common.deleteSuccess'));
+  // 删除最后一条后回退一页，避免停留在空页
+  if (list.value.length === 1 && query.page > 1) query.page -= 1;
   await loadData();
 }
 

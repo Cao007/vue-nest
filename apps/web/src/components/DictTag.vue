@@ -21,7 +21,8 @@ const props = defineProps<{
 const dictStore = useDictStore();
 
 onMounted(() => {
-  dictStore.load(props.code);
+  // 加载失败由请求拦截器统一提示，这里吞掉异常，避免留下未捕获的 Promise
+  void dictStore.load(props.code).catch(() => undefined);
 });
 
 const matched = computed(() => dictStore.find(props.code, props.value));

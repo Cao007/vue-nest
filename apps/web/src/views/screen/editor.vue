@@ -19,11 +19,19 @@
         <el-tooltip :content="t('screen.editor.redo')">
           <el-button :icon="RefreshRight" :disabled="!canRedo" circle @click="redo" />
         </el-tooltip>
-        <el-button :icon="Link" @click="shareVisible = true">{{ t('screen.share') }}</el-button>
+        <el-button v-perms="'system:screen:share'" :icon="Link" @click="shareVisible = true">
+          {{ t('screen.share') }}
+        </el-button>
         <el-button :icon="View" @click="previewVisible = true">
           {{ t('screen.editor.preview') }}
         </el-button>
-        <el-button type="primary" :icon="Check" :loading="saving" @click="saveScreen">
+        <el-button
+          v-perms="'system:screen:update'"
+          type="primary"
+          :icon="Check"
+          :loading="saving"
+          @click="saveScreen"
+        >
           {{ t('screen.editor.save') }}
         </el-button>
       </div>

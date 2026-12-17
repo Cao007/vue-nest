@@ -51,7 +51,7 @@ async function loadProfile(userStore: ReturnType<typeof useUserStore>): Promise<
  * 路由守卫：
  * 1. 未登录 -> 登录页（带 redirect）；
  * 2. 已登录但未加载权限 -> 拉取 profile，动态挂载路由后重新导航；
- * 3. 已加载 -> 直接放行。
+ * 3. 已加载 -> 校验 meta.perms（超管直通）后放行，无权限跳 /403。
  * 约定：动态路由统一挂在名为 Layout 的静态路由下，最后追加 CatchAll 兜底 404；
  * afterEach 负责结束进度条并把当前页加入多页签，onError 兜底关闭进度条。
  */
@@ -83,13 +83,23 @@ export function setupRouterGuard(router: Router): void {
         // 重新进入目标路由，让新挂载的路由生效
         return { ...to, replace: true };
       } catch (error) {
+        // beforeEach 返回 false 不会触发 afterEach，这里手动结束进度条，避免进度条一直挂着
+        NProgress.done();
         // 瞬时网络故障（如后端重启未完成）不清空登录态，仅中止本次导航，待后端恢复后刷新即可
         if (isTransientError(error)) return false;
+        // 登录态失效（401 等）：动态路由只有 addRoute 没有 removeRoute，客户端跳转无法清掉旧账号的路由，
+        // 因此整页跳转登录页，让路由表随页面重载彻底重建；BASE_URL 兼容子路径部署
         userStore.resetLocal();
         permissionStore.reset();
-        return { path: '/login', query: { redirect: to.fullPath } };
+        const loginUrl = `${import.meta.env.BASE_URL}login?redirect=${encodeURIComponent(to.fullPath)}`;
+        window.location.replace(loginUrl);
+        return false;
       }
     }
+
+    // 路由级权限：meta.perms 声明所需权限码（超管直通），无权限时跳 403
+    const requiredPerms = to.meta.perms as string | string[] | undefined;
+    if (requiredPerms && !permissionStore.hasPermission(requiredPerms)) return { path: '/403' };
 
     return true;
   });

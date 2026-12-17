@@ -136,7 +136,7 @@ import type { JobItem } from '@/api/types';
 import { formatDateTime } from '@/utils/format';
 import { Plus, Refresh, Search } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 defineOptions({ name: 'SystemJobPage' });
@@ -171,6 +171,8 @@ const loading = ref(false);
 const list = ref<JobItem[]>([]);
 const total = ref(0);
 const handlerOptions = ref<string[]>([]);
+// 手动执行后的延迟刷新定时器，卸载时需要清理
+let runRefreshTimer: number | undefined;
 
 const query = reactive({
   page: 1,
@@ -325,7 +327,7 @@ async function handleRun(row: JobItem): Promise<void> {
   await runJob(row.id);
   ElMessage.success(t('system.job.runQueued'));
   // 执行是异步的，稍等片刻再刷新列表，避免立刻请求时 lastRunAt/runCount 还没更新
-  setTimeout(() => loadData(), 1000);
+  runRefreshTimer = window.setTimeout(() => loadData(), 1000);
 }
 
 /** 删除任务前二次确认 */
@@ -341,11 +343,18 @@ async function handleDelete(row: JobItem): Promise<void> {
   }
   await deleteJob(row.id);
   ElMessage.success(t('common.deleteSuccess'));
+  // 删除最后一条后回退一页，避免停留在空页
+  if (list.value.length === 1 && query.page > 1) query.page -= 1;
   await loadData();
 }
 
 onMounted(async () => {
   // 列表与处理器下拉互不依赖，并行加载
   await Promise.all([loadData(), loadHandlers()]);
+});
+
+onBeforeUnmount(() => {
+  // 离开页面时清掉手动执行后的延迟刷新定时器，避免对已卸载组件发起请求
+  if (runRefreshTimer !== undefined) window.clearTimeout(runRefreshTimer);
 });
 </script>
