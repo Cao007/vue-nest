@@ -1514,7 +1514,7 @@
             "bearer": []
           }
         ],
-        "summary": "按 key 获取参数值（登录即可访问）",
+        "summary": "按 key 获取公开参数值（仅站点信息等公开键）",
         "tags": [
           "系统-参数配置"
         ]
@@ -2605,13 +2605,6 @@
           "remark": {
             "type": "string",
             "description": "备注"
-          },
-          "roleIds": {
-            "description": "角色 ID 列表",
-            "type": "array",
-            "items": {
-              "type": "number"
-            }
           }
         }
       },
@@ -3053,6 +3046,28 @@
           }
         }
       },
+      "CodegenRelationDto": {
+        "type": "object",
+        "properties": {
+          "tableName": {
+            "type": "string",
+            "description": "关联目标表名"
+          },
+          "apiPath": {
+            "type": "string",
+            "description": "关联目标列表接口路径"
+          },
+          "labelField": {
+            "type": "string",
+            "description": "关联下拉展示字段（目标实体属性名）"
+          }
+        },
+        "required": [
+          "tableName",
+          "apiPath",
+          "labelField"
+        ]
+      },
       "CodegenFieldDto": {
         "type": "object",
         "properties": {
@@ -3128,6 +3143,18 @@
           "defaultValue": {
             "type": "object",
             "description": "数据库默认值"
+          },
+          "dictCode": {
+            "type": "object",
+            "description": "绑定的字典编码"
+          },
+          "relation": {
+            "description": "外键关联配置",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CodegenRelationDto"
+              }
+            ]
           }
         },
         "required": [
@@ -3144,6 +3171,77 @@
           "form",
           "system",
           "nullable"
+        ]
+      },
+      "CodegenTreeDto": {
+        "type": "object",
+        "properties": {
+          "parentField": {
+            "type": "string",
+            "description": "父节点字段名（实体属性名）"
+          },
+          "labelField": {
+            "type": "string",
+            "description": "节点显示字段名（实体属性名）"
+          }
+        },
+        "required": [
+          "parentField",
+          "labelField"
+        ]
+      },
+      "CodegenChildDto": {
+        "type": "object",
+        "properties": {
+          "tableName": {
+            "type": "string",
+            "description": "子表表名"
+          },
+          "resourceName": {
+            "type": "string",
+            "description": "子资源标识（短横线命名）"
+          },
+          "entityName": {
+            "type": "string",
+            "description": "子实体类名（大驼峰）"
+          },
+          "businessName": {
+            "type": "string",
+            "description": "子表中文业务名"
+          },
+          "businessNameEn": {
+            "type": "string",
+            "description": "子表英文业务名"
+          },
+          "foreignKey": {
+            "type": "string",
+            "description": "外键属性名（小驼峰）"
+          },
+          "foreignKeyColumn": {
+            "type": "string",
+            "description": "外键列名（下划线命名）"
+          },
+          "foreignKeyType": {
+            "type": "string",
+            "description": "外键列类型，默认 int"
+          },
+          "fields": {
+            "description": "子表字段配置",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodegenFieldDto"
+            }
+          }
+        },
+        "required": [
+          "tableName",
+          "resourceName",
+          "entityName",
+          "businessName",
+          "businessNameEn",
+          "foreignKey",
+          "foreignKeyColumn",
+          "fields"
         ]
       },
       "CodegenSchemaDto": {
@@ -3189,6 +3287,10 @@
             "type": "string",
             "description": "上级菜单 path，空串表示顶级菜单"
           },
+          "parentMenuName": {
+            "type": "string",
+            "description": "上级菜单名称：用于自动补建目录种子"
+          },
           "menuIcon": {
             "type": "string",
             "description": "菜单图标"
@@ -3202,6 +3304,25 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CodegenFieldDto"
+            }
+          },
+          "excel": {
+            "type": "boolean",
+            "description": "是否生成 Excel 导入导出与模板"
+          },
+          "tree": {
+            "description": "树形表配置",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CodegenTreeDto"
+              }
+            ]
+          },
+          "children": {
+            "description": "主子表子表配置",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodegenChildDto"
             }
           }
         },
