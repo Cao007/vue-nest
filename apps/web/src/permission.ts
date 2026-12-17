@@ -1,12 +1,51 @@
 import { usePermissionStore } from '@/store/permission';
 import { useTagsViewStore } from '@/store/tags-view';
 import { useUserStore } from '@/store/user';
+import type { ProfileResult } from '@/api/types';
 import { getAccessToken } from '@/utils/auth';
 import { updateDocumentTitle } from '@/utils/i18n';
+import { isAxiosError } from 'axios';
 import NProgress from 'nprogress';
 import type { Router } from 'vue-router';
 
 NProgress.configure({ showSpinner: false });
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
+const BACKEND_WAIT_INTERVAL = 500;
+const BACKEND_WAIT_ATTEMPTS = 20;
+
+/** 后端重启、代理不可达等瞬时故障：请求没有响应或返回 5xx */
+function isTransientError(error: unknown): boolean {
+  if (!isAxiosError(error)) return false;
+  const status = error.response?.status;
+  return !error.response || (status !== undefined && status >= 500);
+}
+
+/** 等待后端恢复健康：调用公开健康检查接口，不触发登录态逻辑与错误提示 */
+async function waitForBackend(): Promise<boolean> {
+  for (let attempt = 0; attempt < BACKEND_WAIT_ATTEMPTS; attempt += 1) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/health`);
+      if (response.ok) return true;
+    } catch {
+      // 后端尚未恢复，继续等待
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, BACKEND_WAIT_INTERVAL));
+  }
+  return false;
+}
+
+/** 拉取 profile：开发态刚写入生成代码触发后端重启时，自动等待健康检查恢复后重试一次 */
+async function loadProfile(userStore: ReturnType<typeof useUserStore>): Promise<ProfileResult> {
+  try {
+    return await userStore.fetchProfile();
+  } catch (error) {
+    if (!isTransientError(error)) throw error;
+    const recovered = await waitForBackend();
+    if (!recovered) throw error;
+    return userStore.fetchProfile();
+  }
+}
 
 /**
  * 路由守卫：
@@ -34,13 +73,15 @@ export function setupRouterGuard(router: Router): void {
 
     if (!permissionStore.loaded) {
       try {
-        const profile = await userStore.fetchProfile();
+        const profile = await loadProfile(userStore);
         permissionStore.setProfile(profile);
         permissionStore.routes.forEach((route) => router.addRoute('Layout', route));
         router.addRoute({ path: '/:pathMatch(.*)*', name: 'CatchAll', redirect: '/404' });
         // 重新进入目标路由，让新挂载的路由生效
         return { ...to, replace: true };
-      } catch {
+      } catch (error) {
+        // 瞬时网络故障（如后端重启未完成）不清空登录态，仅中止本次导航，待后端恢复后刷新即可
+        if (isTransientError(error)) return false;
         userStore.resetLocal();
         permissionStore.reset();
         return { path: '/login', query: { redirect: to.fullPath } };
