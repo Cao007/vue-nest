@@ -266,7 +266,7 @@ export class NoticeModule {}
 { key: 'business-notice-delete', parentKey: 'business-notice', name: '删除公告', type: 'button', permission: 'business:notice:delete', sort: 3 }
 ```
 
-修改后执行 `pnpm seed` 初始化到数据库；已有环境也可在「系统管理 → 菜单管理」中新增相同菜单，再到「角色管理 → 分配权限」勾选并重新登录。页面 `path`、`component` 与权限码必须与前端、Controller 保持一致。
+修改后执行 `pnpm seed`：脚本会按 `path`（目录 / 页面）或权限码（按钮）**增量补充缺失菜单**，不会覆盖已有配置，并自动刷新权限缓存版本；也可以直接在「系统管理 → 菜单管理」中手动新增，再到「角色管理 → 分配权限」勾选并重新登录。页面 `path`、`component` 与权限码必须与前端、Controller 保持一致。
 
 ### 前端页面与接口
 

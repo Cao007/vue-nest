@@ -1,9 +1,11 @@
 /**
  * 数据库种子脚本（pnpm seed）：初始化菜单/权限资源、内置角色、内置账号、字典、系统参数与示例任务。
  * 幂等设计：按编码/账号/configKey 存在性判断，重复执行不会覆盖已有数据；
- * 菜单与定时任务仅在表为空时整体初始化。新增菜单/权限点需同步维护 MENU_SEEDS。
+ * 菜单按路径/权限码增量补插缺失项且不覆盖已有配置，定时任务仅在表为空时整体初始化。
+ * 新增菜单/权限点需同步维护 MENU_SEEDS。
  */
 import 'dotenv/config';
+import Redis from 'ioredis';
 import { hashPassword } from '@/common/utils/password.util';
 import { SysConfig } from '@/modules/config/entities/config.entity';
 import { SysDictItem } from '@/modules/dict/entities/dict-item.entity';
@@ -350,16 +352,28 @@ const MENU_SEEDS: MenuSeed[] = [
 
 async function seedMenus(): Promise<number> {
   const menuRepository = AppDataSource.getRepository(SysMenu);
-  // 仅当菜单表为空时初始化，避免覆盖运维已有菜单配置
-  if ((await menuRepository.count()) > 0) {
-    console.log('• 菜单数据已存在，跳过初始化');
-    return 0;
-  }
+  const existingMenus = await menuRepository.find();
 
   // 种子用 key 表达父子关系，落库后记录 key -> 自增 id 以解析 parentKey（父节点需排在子节点之前）
   const idMap = new Map<string, number>();
+  let inserted = 0;
+
   for (const seed of MENU_SEEDS) {
     const parentId = seed.parentKey ? (idMap.get(seed.parentKey) ?? 0) : 0;
+    // 目录/页面按 path 匹配，按钮按权限码 + 所属页面匹配；已存在的菜单保留运维配置不覆盖
+    const existing =
+      seed.type === 'button'
+        ? existingMenus.find(
+            (menu) =>
+              menu.type === 'button' && menu.permission === seed.permission && menu.parentId === parentId
+          )
+        : existingMenus.find((menu) => menu.type === seed.type && menu.path === seed.path);
+
+    if (existing) {
+      idMap.set(seed.key, existing.id);
+      continue;
+    }
+
     const saved = await menuRepository.save(
       menuRepository.create({
         parentId,
@@ -378,10 +392,37 @@ async function seedMenus(): Promise<number> {
       })
     );
     idMap.set(seed.key, saved.id);
+    inserted += 1;
   }
 
-  console.log(`• 已初始化 ${MENU_SEEDS.length} 条菜单/权限资源`);
-  return MENU_SEEDS.length;
+  if (inserted > 0) {
+    console.log(`• 已补充 ${inserted} 条缺失菜单/权限资源`);
+  } else {
+    console.log('• 菜单数据已是最新，无需补充');
+  }
+  return inserted;
+}
+
+/** 菜单变化后自增权限缓存版本，避免前端在缓存过期前拿不到新菜单 */
+async function bumpPermissionVersion(): Promise<void> {
+  const client = new Redis({
+    host: process.env.REDIS_HOST ?? '127.0.0.1',
+    port: Number(process.env.REDIS_PORT ?? 6379),
+    password: process.env.REDIS_PASSWORD || undefined,
+    db: Number(process.env.REDIS_DB ?? 0),
+    lazyConnect: true,
+    maxRetriesPerRequest: 1,
+    retryStrategy: () => null
+  });
+  try {
+    await client.connect();
+    await client.incr('perm:version');
+    console.log('• 已刷新权限缓存版本');
+  } catch (error) {
+    console.warn('• 刷新权限缓存版本失败（缓存将在 5 分钟内自动失效）：', (error as Error).message);
+  } finally {
+    client.disconnect();
+  }
 }
 
 async function seedRoles(): Promise<{ superRole: SysRole; commonRole: SysRole }> {
@@ -598,12 +639,13 @@ async function main(): Promise<void> {
   }
 
   // 顺序有依赖：先初始化菜单，再建角色并授权，最后创建关联角色的用户
-  await seedMenus();
+  const insertedMenus = await seedMenus();
   const { superRole, commonRole } = await seedRoles();
   await seedUsers(superRole, commonRole);
   await seedDictionaries();
   await seedConfigs();
   await seedJobs();
+  if (insertedMenus > 0) await bumpPermissionVersion();
 
   await AppDataSource.destroy();
   console.log('数据库初始化完成。');
