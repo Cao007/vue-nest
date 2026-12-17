@@ -37,8 +37,6 @@
     "prod:logs": "docker compose -f docker-compose.prod.yml logs -f"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
-    "dayjs": "catalog:",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-vue": "^10.13.0",

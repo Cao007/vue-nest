@@ -55,6 +55,9 @@ jobs:
       - name: 全量构建（shared → server → web）
         run: pnpm build
 
+      - name: 代码生成引擎单测
+        run: pnpm test:codegen
+
       - name: 构建文档站
         run: pnpm docs:build
 

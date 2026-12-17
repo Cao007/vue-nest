@@ -11,6 +11,11 @@ dist/
 .env
 .env.local
 .env.*.local
+.env.*
+!.env.example
+!apps/web/.env.development
+!apps/web/.env.production
+!deploy/.env.prod.example
 deploy/.env.prod
 
 # 文档站构建产物

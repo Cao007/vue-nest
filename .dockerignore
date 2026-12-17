@@ -27,6 +27,8 @@ coverage
 **/.env
 **/.env.*
 deploy/.env.prod
+# 例外：前端生产构建要读 apps/web/.env.production 里的 VITE_* 配置
+!apps/web/.env.production
 
 # 文档与部署产物自身
 docs/openapi.json

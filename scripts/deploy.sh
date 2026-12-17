@@ -92,12 +92,13 @@ OSS_PUBLIC_URL_VALUE=$(env_value OSS_PUBLIC_URL)
 printf '%s' "$OSS_PUBLIC_URL_VALUE" | grep -Eiq '^(https?://)?(127\.0\.0\.1|localhost)([:/]|$)|rustfs:' && fail "OSS_PUBLIC_URL 不能指向本机或内部服务地址，请填写浏览器可访问的公网地址"
 
 # 2. 构建并启动
+# --env-file 供 compose 做变量插值（基础服务只注入各自需要的变量），不能省略
 if [ "${SKIP_BUILD:-0}" = "1" ]; then
   info "跳过构建，直接启动服务"
-  docker compose -f "$COMPOSE_FILE" up -d
+  docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" up -d
 else
   info "构建镜像并启动服务（首次构建耗时较长）"
-  docker compose -f "$COMPOSE_FILE" up -d --build
+  docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" up -d --build
 fi
 
 # 3. 输出结果
@@ -108,7 +109,7 @@ else
 fi
 
 info "当前服务状态："
-docker compose -f "$COMPOSE_FILE" ps
+docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" ps
 
 info "访问地址：${WEB_URL}/  （接口前缀 /api）"
 info "健康检查：curl -sf ${WEB_URL}/api/health"

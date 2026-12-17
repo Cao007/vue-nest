@@ -1,6 +1,8 @@
 # 生产环境一体化编排：MySQL + Redis + RustFS + 后端 + 前端(nginx)
-# 用法：bash scripts/deploy.sh  或  docker compose -f docker-compose.prod.yml up -d --build
+# 用法：bash scripts/deploy.sh  或  docker compose --env-file deploy/.env.prod -f docker-compose.prod.yml up -d --build
 # 前置：cp deploy/.env.prod.example deploy/.env.prod 并按注释替换密钥
+# 说明：基础服务只注入各自需要的变量，取值来自 --env-file deploy/.env.prod（deploy.sh 已内置该参数）；
+#       直接执行 docker compose 时必须带上 --env-file，否则这些变量为空
 name: admin-prod
 
 services:
@@ -10,9 +12,11 @@ services:
     # 仅绑定本机回环，配合 SSH 隧道用 Navicat 等 GUI 访问，不对公网暴露
     ports:
       - '127.0.0.1:3306:3306'
-    # 提供 MYSQL_ROOT_PASSWORD / MYSQL_DATABASE / TZ
-    env_file:
-      - deploy/.env.prod
+    # 只注入 MySQL 初始化所需变量，避免 JWT / OSS / SEED_ADMIN_PASSWORD 等密钥进入数据库容器
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      TZ: ${TZ:-Asia/Shanghai}
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
@@ -33,9 +37,16 @@ services:
     # 仅绑定本机回环，配合 SSH 隧道用 GUI 访问，不对公网暴露
     ports:
       - '127.0.0.1:6379:6379'
-    env_file:
-      - deploy/.env.prod
-    command: ['sh', '-c', 'exec redis-server --appendonly yes --requirepass "$${REDIS_PASSWORD}"']
+    # 只注入 Redis 自身需要的密码
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    # 密码为空时直接退出，避免漏传 --env-file 时静默启动成免密 Redis
+    command:
+      [
+        'sh',
+        '-c',
+        'exec redis-server --appendonly yes --requirepass "$${REDIS_PASSWORD:?REDIS_PASSWORD 未设置，请带 --env-file deploy/.env.prod 启动}"'
+      ]
     volumes:
       - redis-data:/data
     healthcheck:
@@ -53,9 +64,14 @@ services:
     ports:
       - '127.0.0.1:9000:9000'
       - '127.0.0.1:9001:9001'
-    # 提供 RUSTFS_ACCESS_KEY / RUSTFS_SECRET_KEY / RUSTFS_ADDRESS 等
-    env_file:
-      - deploy/.env.prod
+    # 只注入 RustFS 自身配置；应用侧 OSS_* 密钥不再进入该容器
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      RUSTFS_ADDRESS: ${RUSTFS_ADDRESS}
+      RUSTFS_CONSOLE_ADDRESS: ${RUSTFS_CONSOLE_ADDRESS}
+      RUSTFS_CONSOLE_ENABLE: ${RUSTFS_CONSOLE_ENABLE}
+      RUSTFS_OBS_LOGGER_LEVEL: ${RUSTFS_OBS_LOGGER_LEVEL}
     volumes:
       - rustfs-data:/data
     command: ['/data']
@@ -93,10 +109,13 @@ services:
       dockerfile: apps/web/Dockerfile
     image: admin-scaffold/web:prod
     restart: unless-stopped
+    # 宿主机端口由 WEB_PORT 决定（默认 80），与 scripts/deploy.sh 打印的访问地址保持一致
     ports:
-      - '80:80'
+      - '${WEB_PORT:-80}:80'
+    # server 的健康检查定义在 apps/server/Dockerfile（请求 /api/health），就绪后再启动 nginx
     depends_on:
-      - server
+      server:
+        condition: service_healthy
 
 volumes:
   mysql-data:

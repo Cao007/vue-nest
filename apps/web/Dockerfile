@@ -17,6 +17,7 @@ WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/shared/package.json packages/shared/
+COPY packages/codegen/package.json packages/codegen/
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 

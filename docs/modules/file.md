@@ -10,7 +10,7 @@
 
 ### 切换存储方式
 
-修改 `STORAGE_TYPE`：`local` 写本地 `UPLOAD_DIR` 并由后端静态中间件 / Nginx 提供 `/uploads/` 访问；`oss` 走 S3 兼容对象存储（RustFS / MinIO / 云 OSS）。`oss` 模式下浏览器可达地址由 `OSS_PUBLIC_URL` 决定，生产必须配置公网域名或 CDN。
+修改 `STORAGE_TYPE`：`local` 写本地 `UPLOAD_DIR` 并由后端静态中间件 / Nginx 提供 `/uploads/` 访问；`oss` 走 S3 兼容对象存储（RustFS / MinIO / 云 OSS）。`oss` 模式下浏览器可达地址由 `OSS_PUBLIC_URL` 决定，生产必须配置公网域名或 CDN；走同域 `/oss` 时由 Nginx `location ^~ /oss/` 反代到 RustFS，且桶需公读。
 
 ### 新增存储类型
 
@@ -22,16 +22,16 @@
 
 ## 关键文件
 
-| 文件                                                            | 说明                                                       |
-| --------------------------------------------------------------- | ---------------------------------------------------------- |
-| `apps/server/src/modules/file/file.controller.ts`               | `POST /system/files/upload`，接收 multipart 字段 `file`    |
-| `apps/server/src/modules/file/storage/storage.service.ts`       | 大小 / 扩展名白名单校验，按配置选择适配器                  |
-| `apps/server/src/modules/file/storage/storage.interface.ts`     | `StorageAdapter` 抽象接口与上传结果结构                    |
-| `apps/server/src/modules/file/storage/local-storage.adapter.ts` | 本地磁盘存储（按年月分目录）                               |
-| `apps/server/src/modules/file/storage/oss-storage.adapter.ts`   | S3 兼容对象存储（RustFS / MinIO / 云 OSS）                 |
-| `apps/server/src/main.ts`                                       | `useStaticAssets(uploadDir, ...)`，附加 nosniff/CSP 响应头 |
-| `deploy/nginx.conf`                                             | 生产环境 `/uploads/` 反向代理到 server 并设置缓存          |
-| `apps/web/src/api/file.ts`                                      | 前端上传封装与头像回显                                     |
+| 文件                                                            | 说明                                                                 |
+| --------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `apps/server/src/modules/file/file.controller.ts`               | `POST /system/files/upload`，接收 multipart 字段 `file`              |
+| `apps/server/src/modules/file/storage/storage.service.ts`       | 大小 / 扩展名白名单校验，按配置选择适配器                            |
+| `apps/server/src/modules/file/storage/storage.interface.ts`     | `StorageAdapter` 抽象接口与上传结果结构                              |
+| `apps/server/src/modules/file/storage/local-storage.adapter.ts` | 本地磁盘存储（按年月分目录）                                         |
+| `apps/server/src/modules/file/storage/oss-storage.adapter.ts`   | S3 兼容对象存储（RustFS / MinIO / 云 OSS）                           |
+| `apps/server/src/main.ts`                                       | `useStaticAssets(uploadDir, ...)`，附加 nosniff/CSP 响应头           |
+| `deploy/nginx.conf`                                             | 生产环境 `/uploads/` 反代到 server 并设置缓存、`/oss/` 反代到 RustFS |
+| `apps/web/src/api/file.ts`                                      | 前端上传封装与头像回显                                               |
 
 ## 上传流程
 
@@ -104,4 +104,5 @@ sequenceDiagram
 - `OSS_PUBLIC_READ` 默认 `false`，避免上传对象默认暴露公网；仅确认需要公开读时显式设为 `true`。
 - `OSS_FORCE_PATH_STYLE`：RustFS / MinIO 为 `true`，云厂商 OSS（S3 兼容模式）通常为 `false`。
 - URL 拼接：优先 `OSS_PUBLIC_URL`，为空时回退为 `{OSS_ENDPOINT}/{OSS_BUCKET}/{key}`。生产环境 `OSS_ENDPOINT` 是集群内部地址（如 `http://rustfs:9000`），必须配置浏览器可达的 `OSS_PUBLIC_URL`（公网域名或 CDN），否则前端拿到的图片地址无法访问；`STORAGE_TYPE=local` 时该变量请置空以通过部署占位符校验。
+- `OSS_PUBLIC_URL` 走同域 `/oss` 时，`deploy/nginx.conf` 的 `location ^~ /oss/` 会把 `/oss/<bucket>/<key>` 反代到 `rustfs:9000/<bucket>/<key>`（`^~` 不可去掉，否则会被静态资源正则截获而 404），且桶必须公读（`OSS_PUBLIC_READ=true`）才能匿名访问；不想公开读就改用 CDN 域名或签名 URL。
 - `remove(path)` 删除对应对象，失败只记录警告。
