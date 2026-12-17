@@ -538,6 +538,7 @@ const enUS: MessageSchema = {
       rollbackConfirm:
         'Roll back this generation? Modified files will be restored and created files removed.',
       rollbackSuccess: 'Rolled back successfully',
+      upgradePreview: 'Upgrade Preview',
       workbenchTitle: 'Code Generation - {table}',
       columns: {
         name: 'Table',
@@ -552,6 +553,7 @@ const enUS: MessageSchema = {
         resource: 'Resource',
         table: 'Table',
         time: 'Generated At',
+        version: 'Template Version',
         status: 'Status',
         actions: 'Actions'
       },
@@ -578,6 +580,22 @@ const enUS: MessageSchema = {
         parentMenuPlaceholder: 'Leave empty for top-level menu',
         menuIcon: 'Menu Icon',
         menuSort: 'Menu Order',
+        excel: 'Excel Import / Export',
+        excelTip: 'Generates export, import template download and validated batch import with permissions',
+        tree: 'Tree Table',
+        treeTip:
+          'Renders list as a tree, supports parent selection and prevents cycles / deleting nodes with children',
+        treeParentField: 'Tree Parent Field',
+        treeLabelField: 'Tree Label Field',
+        treeNoParentField: 'No numeric parent field available, keep a numeric field first',
+        treeNoLabelField: 'No string label field available',
+        children: 'Master-Detail Config',
+        addChild: 'Add Detail Table',
+        childrenTip:
+          'One detail table is supported; saving the parent and its details runs in a single transaction',
+        childTable: 'Detail Table',
+        childForeignKey: 'Foreign Key → Property',
+        childResource: 'Child Resource',
         required: 'Please enter {field}',
         patternTip: 'Invalid format'
       },
@@ -588,6 +606,10 @@ const enUS: MessageSchema = {
         label: 'Chinese Label',
         labelEn: 'English Label',
         component: 'Component',
+        dict: 'Dictionary',
+        dictPlaceholder: 'None',
+        relation: 'Relation',
+        setRelation: 'Configure',
         list: 'List',
         query: 'Query',
         form: 'Form',
@@ -601,6 +623,22 @@ const enUS: MessageSchema = {
           switch: 'Switch',
           datetime: 'Datetime'
         }
+      },
+      relation: {
+        title: 'Relation Field Config',
+        field: 'Field',
+        table: 'Target Table',
+        apiPath: 'Target List API',
+        apiPathTip: 'Paged list API of the target resource, e.g. business/categorys',
+        labelField: 'Display Field',
+        invalidTip: 'Please select target table, API path and display field'
+      },
+      child: {
+        title: 'Master-Detail Config',
+        table: 'Detail Table',
+        foreignKey: 'Foreign Key Column',
+        foreignKeyTip: 'Column referencing the parent primary key, e.g. order_id',
+        resource: 'Child Resource'
       },
       preview: {
         refresh: 'Refresh Preview',

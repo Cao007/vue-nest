@@ -532,6 +532,7 @@ export default {
       rollback: '撤销',
       rollbackConfirm: '确定撤销本次生成吗？将恢复被修改的文件并删除新建文件。',
       rollbackSuccess: '已撤销本次生成',
+      upgradePreview: '升级预览',
       workbenchTitle: '代码生成 - {table}',
       columns: {
         name: '表名',
@@ -546,6 +547,7 @@ export default {
         resource: '资源',
         table: '数据表',
         time: '生成时间',
+        version: '模板版本',
         status: '状态',
         actions: '操作'
       },
@@ -572,6 +574,20 @@ export default {
         parentMenuPlaceholder: '不选择则为顶级菜单',
         menuIcon: '菜单图标',
         menuSort: '菜单排序',
+        excel: 'Excel 导入导出',
+        excelTip: '生成导出、导入模板下载与整批校验导入接口及权限按钮',
+        tree: '树形表',
+        treeTip: '列表以树形展示，表单提供上级选择并校验循环引用与子节点删除',
+        treeParentField: '树形父字段',
+        treeLabelField: '树形显示字段',
+        treeNoParentField: '未找到可用的数字父字段，请先在字段配置中保留数字字段',
+        treeNoLabelField: '未找到可用的字符串显示字段',
+        children: '主子表配置',
+        addChild: '添加子表',
+        childrenTip: '当前版本支持配置一个子表；生成时会保存父表并在同一事务内维护子表明细',
+        childTable: '子表',
+        childForeignKey: '外键列 → 属性',
+        childResource: '子资源',
         required: '请输入{field}',
         patternTip: '格式不符合要求'
       },
@@ -582,6 +598,10 @@ export default {
         label: '中文标签',
         labelEn: '英文标签',
         component: '表单组件',
+        dict: '字典',
+        dictPlaceholder: '不绑定',
+        relation: '关联字段',
+        setRelation: '配置关联',
         list: '列表',
         query: '查询',
         form: '表单',
@@ -595,6 +615,22 @@ export default {
           switch: '开关',
           datetime: '日期时间'
         }
+      },
+      relation: {
+        title: '关联字段配置',
+        field: '字段',
+        table: '关联目标表',
+        apiPath: '目标列表接口',
+        apiPathTip: '填写关联资源的分页列表接口路径，如 business/categorys',
+        labelField: '展示字段',
+        invalidTip: '请完整选择关联表、填写接口路径并选择展示字段'
+      },
+      child: {
+        title: '主子表配置',
+        table: '子表',
+        foreignKey: '外键列',
+        foreignKeyTip: '选择与父表主键关联的列（如 order_id），生成时用于保存与查询明细',
+        resource: '子资源信息'
       },
       preview: {
         refresh: '刷新预览',

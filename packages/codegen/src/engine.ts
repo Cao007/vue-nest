@@ -5,20 +5,30 @@
 import type {
   CodegenApplyRecord,
   CodegenApplyResult,
+  CodegenFieldConfig,
   CodegenFileResult,
   CodegenFileStatus,
   CodegenPreviewResult,
   CodegenSchema
 } from '@admin/shared';
 import { strToU8, zipSync } from 'fflate';
-import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { mergeApiTypes, mergeAppModule, mergeLocale, mergeMenuMap, mergeSeed } from './ast-merge';
 import { createUnifiedDiff } from './diff';
 import { formatCode } from './format';
 import { renderBackendFiles } from './templates/backend';
-import { GENERATED_MARKER } from './templates/common';
+import { GENERATED_MARKER, GENERATOR_VERSION, stampGeneratedMeta } from './templates/common';
 import { renderFrontendFiles } from './templates/frontend';
 
 /** 已存在的手写实体信息 */
@@ -50,11 +60,28 @@ export function resolveWorkspaceRoot(startDir = process.cwd()): string {
   return resolve(startDir);
 }
 
+function checkPattern(label: string, value: string, pattern: RegExp): void {
+  if (!value || !pattern.test(value)) throw new Error(`${label}不合法：${value || '(空)'}`);
+}
+
+function validateFieldConfig(field: CodegenFieldConfig, fieldNames: Set<string>): void {
+  checkPattern(`字段名 ${field.name}`, field.name, NAME_PATTERNS.fieldName);
+  checkPattern(`列名 ${field.columnName}`, field.columnName, NAME_PATTERNS.columnName);
+  if (fieldNames.has(field.name)) throw new Error(`字段名重复：${field.name}`);
+  fieldNames.add(field.name);
+  if (field.dictCode) {
+    checkPattern(`字典编码 ${field.name}`, field.dictCode, /^[a-z][a-z0-9_-]*$/);
+  }
+  if (field.relation) {
+    checkPattern(`关联表名 ${field.name}`, field.relation.tableName, NAME_PATTERNS.tableName);
+    checkPattern(`关联接口路径 ${field.name}`, field.relation.apiPath, NAME_PATTERNS.apiPath);
+    checkPattern(`关联展示字段 ${field.name}`, field.relation.labelField, NAME_PATTERNS.fieldName);
+  }
+}
+
 /** 校验 Schema 中的标识符与路径，防止非法命名或越界写入 */
 export function assertValidSchema(schema: CodegenSchema): void {
-  const check = (label: string, value: string, pattern: RegExp): void => {
-    if (!value || !pattern.test(value)) throw new Error(`${label}不合法：${value || '(空)'}`);
-  };
+  const check = checkPattern;
   check('表名', schema.tableName, NAME_PATTERNS.tableName);
   check('模块标识', schema.moduleName, NAME_PATTERNS.moduleName);
   check('资源标识', schema.resourceName, NAME_PATTERNS.resourceName);
@@ -64,12 +91,112 @@ export function assertValidSchema(schema: CodegenSchema): void {
   if (!schema.businessName) throw new Error('业务名不能为空');
   if (!Array.isArray(schema.fields) || schema.fields.length === 0) throw new Error('字段列表不能为空');
   const fieldNames = new Set<string>();
-  for (const field of schema.fields) {
-    check(`字段名 ${field.name}`, field.name, NAME_PATTERNS.fieldName);
-    check(`列名 ${field.columnName}`, field.columnName, NAME_PATTERNS.columnName);
-    if (fieldNames.has(field.name)) throw new Error(`字段名重复：${field.name}`);
-    fieldNames.add(field.name);
+  for (const field of schema.fields) validateFieldConfig(field, fieldNames);
+
+  if (schema.tree) {
+    if (schema.children && schema.children.length > 0) {
+      throw new Error('树形表暂不支持同时配置主子表');
+    }
+    const parent = schema.fields.find((field) => field.name === schema.tree!.parentField);
+    if (!parent || parent.system) throw new Error(`树形父字段不存在：${schema.tree.parentField}`);
+    if (parent.tsType !== 'number') throw new Error('树形父字段必须为数字类型');
+    const label = schema.fields.find((field) => field.name === schema.tree!.labelField);
+    if (!label || label.system) throw new Error(`树形显示字段不存在：${schema.tree.labelField}`);
   }
+
+  const children = schema.children ?? [];
+  if (children.length > 1) {
+    throw new Error('当前版本主子表仅支持配置一个子表');
+  }
+  if (children.length > 0) {
+    const childResources = new Set<string>();
+    const childEntities = new Set<string>();
+    for (const child of children) {
+      check('子表表名', child.tableName, NAME_PATTERNS.tableName);
+      check('子表资源标识', child.resourceName, NAME_PATTERNS.resourceName);
+      check('子表实体类名', child.entityName, NAME_PATTERNS.entityName);
+      check('子表外键字段', child.foreignKey, NAME_PATTERNS.fieldName);
+      check('子表外键列', child.foreignKeyColumn, NAME_PATTERNS.columnName);
+      check('子表外键类型', child.foreignKeyType || 'int', /^[a-z]+$/);
+      if (!child.businessName) throw new Error(`子表业务名不能为空：${child.tableName}`);
+      if (child.tableName === schema.tableName) throw new Error('子表不能与主表为同一张表');
+      if (child.resourceName === schema.resourceName)
+        throw new Error(`子表资源标识不能与主表相同：${child.resourceName}`);
+      if (childResources.has(child.resourceName)) throw new Error(`子表资源标识重复：${child.resourceName}`);
+      if (childEntities.has(child.entityName)) throw new Error(`子表实体类名重复：${child.entityName}`);
+      childResources.add(child.resourceName);
+      childEntities.add(child.entityName);
+      if (!Array.isArray(child.fields) || child.fields.length === 0) {
+        throw new Error(`子表字段列表不能为空：${child.tableName}`);
+      }
+      const childFieldNames = new Set<string>();
+      for (const field of child.fields) {
+        if (field.name === child.foreignKey || field.columnName === child.foreignKeyColumn) {
+          throw new Error(`子表字段不能包含外键列：${child.foreignKeyColumn}`);
+        }
+        validateFieldConfig(field, childFieldNames);
+      }
+    }
+  }
+}
+
+/** 递归按键名排序序列化，保证同一份 Schema 的摘要稳定 */
+function stableValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (value && typeof value === 'object') {
+    const result: Record<string, unknown> = {};
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      const item = (value as Record<string, unknown>)[key];
+      if (item !== undefined) result[key] = stableValue(item);
+    }
+    return result;
+  }
+  return value;
+}
+
+/** Schema 内容摘要：写入文件头与生成记录，用于识别模板/Schema 变更 */
+export function computeSchemaHash(schema: CodegenSchema): string {
+  return createHash('sha256')
+    .update(JSON.stringify(stableValue(schema)))
+    .digest('hex')
+    .slice(0, 12);
+}
+
+/** 文件内容哈希：写入记录并用于并发冲突与撤销前校验 */
+export function hashContent(content: string): string {
+  return createHash('sha256').update(content).digest('hex');
+}
+
+/** 获取仓库级生成锁，避免多个写入/撤销任务同时修改共享文件 */
+function acquireWorkspaceLock(workspaceRoot: string): () => void {
+  const dir = join(workspaceRoot, '.codegen');
+  mkdirSync(dir, { recursive: true });
+  const lockPath = join(dir, 'lock');
+  const create = (): void => {
+    writeFileSync(lockPath, JSON.stringify({ pid: process.pid, at: Date.now() }), {
+      encoding: 'utf8',
+      flag: 'wx'
+    });
+  };
+  try {
+    create();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    // 超过 5 分钟的锁视为残留锁（进程异常退出），自动清理后重试一次
+    if (Date.now() - statSync(lockPath).mtimeMs > 5 * 60 * 1000) {
+      rmSync(lockPath, { force: true });
+      create();
+    } else {
+      throw new Error('已有代码生成写入或撤销任务正在进行，请稍后重试');
+    }
+  }
+  return () => {
+    try {
+      rmSync(lockPath, { force: true });
+    } catch {
+      // 释放锁失败不影响主流程
+    }
+  };
 }
 
 /** 校验路径必须落在工作区内，返回绝对路径 */
@@ -165,10 +292,28 @@ export async function previewGeneration(
     );
   }
 
+  const existingChildren: Record<string, ExistingEntityInfo> = {};
+  for (const child of schema.children ?? []) {
+    const info = findExistingEntity(workspaceRoot, child.tableName);
+    if (info) {
+      existingChildren[child.tableName] = info;
+      warnings.push(
+        `检测到子表 ${child.tableName} 已有手写实体 ${info.className}（${info.importPath}），已跳过子表实体生成，其余子表文件复用该实体`
+      );
+    }
+  }
+
+  const schemaHash = computeSchemaHash(schema);
   const rendered = [
-    ...renderBackendFiles(schema, { existingEntity: existingEntity ?? undefined }),
+    ...renderBackendFiles(schema, {
+      existingEntity: existingEntity ?? undefined,
+      existingChildren
+    }),
     ...renderFrontendFiles(schema)
-  ];
+  ].map((file) => ({
+    ...file,
+    content: stampGeneratedMeta(file.content, file.parser, schemaHash)
+  }));
   const ownedFiles = await Promise.all(
     rendered.map((file) => buildOwnedFile(workspaceRoot, file.path, file.content, file.parser))
   );
@@ -241,43 +386,65 @@ export async function applyGeneration(
   workspaceRoot: string,
   options: { overwrite?: boolean } = {}
 ): Promise<CodegenApplyResult> {
-  const preview = await previewGeneration(schema, workspaceRoot);
-  const conflicts = preview.files.filter((file) => file.status === 'conflict');
-  if (conflicts.length > 0 && !options.overwrite) {
-    throw new Error(
-      `以下文件已存在且不是生成产物，请确认后再覆盖：${conflicts.map((file) => file.path).join('、')}`
-    );
-  }
-  const pending = preview.files.filter((file) => file.status !== 'unchanged');
-  if (pending.length === 0) throw new Error('没有需要写入的变更');
-
-  const id = `${new Date()
-    .toISOString()
-    .replace(/[-:.TZ]/g, '')
-    .slice(0, 14)}-${randomUUID().slice(0, 8)}`;
-  const record: CodegenApplyRecord = {
-    id,
-    createdAt: new Date().toISOString(),
-    schema,
-    files: []
-  };
-
-  for (const file of pending) {
-    const abs = assertInsideWorkspace(workspaceRoot, file.path);
-    const isCreate = file.originalContent === null;
-    if (!isCreate) {
-      const backupPath = assertInsideWorkspace(workspaceRoot, join('.codegen', 'backups', id, file.path));
-      mkdirSync(dirname(backupPath), { recursive: true });
-      writeFileSync(backupPath, file.originalContent as string, 'utf8');
+  const releaseLock = acquireWorkspaceLock(workspaceRoot);
+  try {
+    const preview = await previewGeneration(schema, workspaceRoot);
+    const conflicts = preview.files.filter((file) => file.status === 'conflict');
+    if (conflicts.length > 0 && !options.overwrite) {
+      throw new Error(
+        `以下文件已存在且不是生成产物，请确认后再覆盖：${conflicts.map((file) => file.path).join('、')}`
+      );
     }
-    mkdirSync(dirname(abs), { recursive: true });
-    writeFileSync(abs, file.content, 'utf8');
-    record.files.push({ path: file.path, action: isCreate ? 'create' : 'update' });
-  }
+    const pending = preview.files.filter((file) => file.status !== 'unchanged');
+    if (pending.length === 0) throw new Error('没有需要写入的变更');
 
-  mkdirSync(recordsDir(workspaceRoot), { recursive: true });
-  writeFileSync(join(recordsDir(workspaceRoot), `${id}.json`), JSON.stringify(record, null, 2), 'utf8');
-  return { record };
+    // 写入前基线校验：预览后若有其他任务修改了目标文件，直接拒绝，避免覆盖他人改动
+    const changedPaths: string[] = [];
+    for (const file of pending) {
+      const abs = assertInsideWorkspace(workspaceRoot, file.path);
+      const current = existsSync(abs) ? readFileSync(abs, 'utf8') : null;
+      if (current !== file.originalContent) changedPaths.push(file.path);
+    }
+    if (changedPaths.length > 0) {
+      throw new Error(`以下文件在预览后已被其他任务修改，请重新预览后再写入：${changedPaths.join('、')}`);
+    }
+
+    const id = `${new Date()
+      .toISOString()
+      .replace(/[-:.TZ]/g, '')
+      .slice(0, 14)}-${randomUUID().slice(0, 8)}`;
+    const record: CodegenApplyRecord = {
+      id,
+      createdAt: new Date().toISOString(),
+      schema,
+      generatorVersion: GENERATOR_VERSION,
+      schemaHash: computeSchemaHash(schema),
+      files: []
+    };
+
+    for (const file of pending) {
+      const abs = assertInsideWorkspace(workspaceRoot, file.path);
+      const isCreate = file.originalContent === null;
+      if (!isCreate) {
+        const backupPath = assertInsideWorkspace(workspaceRoot, join('.codegen', 'backups', id, file.path));
+        mkdirSync(dirname(backupPath), { recursive: true });
+        writeFileSync(backupPath, file.originalContent as string, 'utf8');
+      }
+      mkdirSync(dirname(abs), { recursive: true });
+      writeFileSync(abs, file.content, 'utf8');
+      record.files.push({
+        path: file.path,
+        action: isCreate ? 'create' : 'update',
+        hash: hashContent(file.content)
+      });
+    }
+
+    mkdirSync(recordsDir(workspaceRoot), { recursive: true });
+    writeFileSync(join(recordsDir(workspaceRoot), `${id}.json`), JSON.stringify(record, null, 2), 'utf8');
+    return { record };
+  } finally {
+    releaseLock();
+  }
 }
 
 /** 加载生成记录文件 */
@@ -296,30 +463,58 @@ export async function rollbackGeneration(
   recordId: string,
   workspaceRoot: string
 ): Promise<CodegenApplyRecord> {
-  const { record, filePath } = readRecord(workspaceRoot, recordId);
-  if (record.rolledBackAt) throw new Error('该生成记录已经撤销过');
+  const releaseLock = acquireWorkspaceLock(workspaceRoot);
+  try {
+    const { record, filePath } = readRecord(workspaceRoot, recordId);
+    if (record.rolledBackAt) throw new Error('该生成记录已经撤销过');
 
-  for (const file of [...record.files].reverse()) {
-    const abs = assertInsideWorkspace(workspaceRoot, file.path);
-    if (file.action === 'create') {
-      if (existsSync(abs)) {
-        rmSync(abs);
-        cleanupEmptyDirs(dirname(abs), workspaceRoot);
+    // 撤销前校验：生成后若目标文件又被其他任务修改，不做任何改动直接拒绝，避免回滚他人代码
+    const modifiedPaths: string[] = [];
+    for (const file of record.files) {
+      const abs = assertInsideWorkspace(workspaceRoot, file.path);
+      if (file.action === 'update') {
+        const backupPath = assertInsideWorkspace(
+          workspaceRoot,
+          join('.codegen', 'backups', record.id, file.path)
+        );
+        if (!existsSync(backupPath)) throw new Error(`缺少备份文件，无法恢复：${file.path}`);
       }
-    } else {
-      const backupPath = assertInsideWorkspace(
-        workspaceRoot,
-        join('.codegen', 'backups', record.id, file.path)
-      );
-      if (!existsSync(backupPath)) throw new Error(`缺少备份文件，无法恢复：${file.path}`);
-      mkdirSync(dirname(abs), { recursive: true });
-      writeFileSync(abs, readFileSync(backupPath, 'utf8'), 'utf8');
+      if (!file.hash) continue;
+      if (file.action === 'create') {
+        if (existsSync(abs) && hashContent(readFileSync(abs, 'utf8')) !== file.hash) {
+          modifiedPaths.push(file.path);
+        }
+      } else if (!existsSync(abs) || hashContent(readFileSync(abs, 'utf8')) !== file.hash) {
+        modifiedPaths.push(file.path);
+      }
     }
-  }
+    if (modifiedPaths.length > 0) {
+      throw new Error(`以下文件在生成后已被修改，无法安全撤销，请手工处理：${modifiedPaths.join('、')}`);
+    }
 
-  record.rolledBackAt = new Date().toISOString();
-  writeFileSync(filePath, JSON.stringify(record, null, 2), 'utf8');
-  return record;
+    for (const file of [...record.files].reverse()) {
+      const abs = assertInsideWorkspace(workspaceRoot, file.path);
+      if (file.action === 'create') {
+        if (existsSync(abs)) {
+          rmSync(abs);
+          cleanupEmptyDirs(dirname(abs), workspaceRoot);
+        }
+      } else {
+        const backupPath = assertInsideWorkspace(
+          workspaceRoot,
+          join('.codegen', 'backups', record.id, file.path)
+        );
+        mkdirSync(dirname(abs), { recursive: true });
+        writeFileSync(abs, readFileSync(backupPath, 'utf8'), 'utf8');
+      }
+    }
+
+    record.rolledBackAt = new Date().toISOString();
+    writeFileSync(filePath, JSON.stringify(record, null, 2), 'utf8');
+    return record;
+  } finally {
+    releaseLock();
+  }
 }
 
 /** 列出全部生成记录（按时间倒序） */

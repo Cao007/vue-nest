@@ -289,24 +289,40 @@ async function run(): Promise<void> {
     await rollbackGeneration(overwritten.record.id, workspace);
     assert.ok(readFileSync(entityPath, 'utf8').includes('手工维护的实体'));
 
-    // 5. 撤销首次生成：恢复共享文件并删除新建文件
+    // 5. 安全撤销：生成后文件被其他任务修改时拒绝撤销，避免覆盖他人改动
     const records = await listGenerationRecords(workspace);
     const first = records.find((record) => record.id === applied.record.id);
     assert.ok(first && !first.rolledBackAt);
-    await rollbackGeneration(applied.record.id, workspace);
-    assert.equal(existsSync(entityPath), false);
-    const seedAfterRollback = readFileSync(join(workspace, 'apps/server/src/database/seed.ts'), 'utf8');
-    assert.ok(!seedAfterRollback.includes('business-product'));
-    const zhAfterRollback = readFileSync(join(workspace, 'apps/web/src/locales/zh-CN.ts'), 'utf8');
-    assert.ok(!zhAfterRollback.includes('businessProduct'));
+    await assert.rejects(() => rollbackGeneration(applied.record.id, workspace), /已被修改/);
 
-    // 6. ZIP 打包
+    // 6. 正常撤销首次生成：恢复共享文件并删除新建文件
+    const rollbackWorkspace = createWorkspace();
+    try {
+      const fresh = await applyGeneration(schema, rollbackWorkspace);
+      const freshEntityPath = join(
+        rollbackWorkspace,
+        'apps/server/src/modules/product/entities/product.entity.ts'
+      );
+      await rollbackGeneration(fresh.record.id, rollbackWorkspace);
+      assert.equal(existsSync(freshEntityPath), false);
+      const seedAfterRollback = readFileSync(
+        join(rollbackWorkspace, 'apps/server/src/database/seed.ts'),
+        'utf8'
+      );
+      assert.ok(!seedAfterRollback.includes('business-product'));
+      const zhAfterRollback = readFileSync(join(rollbackWorkspace, 'apps/web/src/locales/zh-CN.ts'), 'utf8');
+      assert.ok(!zhAfterRollback.includes('businessProduct'));
+    } finally {
+      rmSync(rollbackWorkspace, { recursive: true, force: true });
+    }
+
+    // 7. ZIP 打包
     const zip = await buildZip(schema, workspace);
     assert.ok(zip.length > 0);
     assert.equal(zip[0], 0x50);
     assert.equal(zip[1], 0x4b);
 
-    // 7. 差异工具
+    // 8. 差异工具
     const diff = createUnifiedDiff('demo.ts', 'a\nb\n', 'a\nc\n');
     assert.ok(diff.includes('-b'));
     assert.ok(diff.includes('+c'));
@@ -314,7 +330,148 @@ async function run(): Promise<void> {
     rmSync(workspace, { recursive: true, force: true });
   }
 
-  // 8. 已有手写实体时跳过实体生成
+  // 9. M2：字典 + 关联字段 + Excel 导入导出 + 上级目录自动建 seed + 模板版本
+  {
+    const m2Workspace = createWorkspace();
+    try {
+      const m2Schema = inferSchema({ name: 'biz_product', comment: '商品' }, columns, {
+        dictCodes: ['status']
+      });
+      m2Schema.excel = true;
+      m2Schema.parentMenuPath = '/business';
+      m2Schema.parentMenuName = '业务管理';
+      const status = m2Schema.fields.find((field) => field.name === 'status');
+      assert.equal(status?.dictCode, 'status');
+      const nameField = m2Schema.fields.find((field) => field.name === 'name');
+      if (nameField) {
+        nameField.relation = {
+          tableName: 'biz_category',
+          apiPath: 'business/categorys',
+          labelField: 'name'
+        };
+      }
+
+      const preview = await previewGeneration(m2Schema, m2Workspace);
+      assert.equal(preview.warnings.length, 0);
+      const paths = preview.files.map((file) => file.path);
+      assert.ok(paths.includes('apps/server/src/modules/product/product.excel.ts'));
+      const entity = preview.files.find((file) => file.path.endsWith('product.entity.ts'));
+      assert.ok(entity?.content.includes('codegen: v2.0.0 schema:'));
+      const controller = preview.files.find((file) => file.path.endsWith('product.controller.ts'));
+      assert.ok(controller?.content.includes("@Post('export')"));
+      assert.ok(controller?.content.includes("@Perms('business:product:export')"));
+      assert.ok(controller?.content.includes("@Perms('business:product:import')"));
+      const service = preview.files.find((file) => file.path.endsWith('product.service.ts'));
+      assert.ok(service?.content.includes('exportExcel'));
+      assert.ok(service?.content.includes('importExcel'));
+      const moduleFile = preview.files.find((file) => file.path.endsWith('product.module.ts'));
+      assert.ok(moduleFile?.content.includes('ExcelModule'));
+      const seed = preview.files.find((file) => file.path === 'apps/server/src/database/seed.ts');
+      assert.ok(seed?.content.includes("key: 'business'"));
+      assert.ok(seed?.content.includes('业务管理'));
+      assert.ok(seed?.content.includes("permission: 'business:product:export'"));
+      assert.ok(seed?.content.includes("permission: 'business:product:import'"));
+      const api = preview.files.find((file) => file.path === 'apps/web/src/api/product.ts');
+      assert.ok(api?.content.includes('importProducts'));
+      assert.ok(api?.content.includes('listProductNameOptions'));
+      const view = preview.files.find((file) => file.path.endsWith('index.vue'));
+      assert.ok(view?.content.includes('DictTag'));
+      assert.ok(view?.content.includes('relationLabel'));
+      assert.ok(view?.content.includes('handleImportSubmit'));
+
+      const applied = await applyGeneration(m2Schema, m2Workspace);
+      assert.equal(applied.record.generatorVersion, '2.0.0');
+      assert.ok(applied.record.schemaHash && applied.record.files.every((file) => file.hash));
+      await rollbackGeneration(applied.record.id, m2Workspace);
+    } finally {
+      rmSync(m2Workspace, { recursive: true, force: true });
+    }
+  }
+
+  // 10. M2：树形表推断与模板
+  {
+    const treeWorkspace = createWorkspace();
+    try {
+      const treeColumns: TableColumnMeta[] = [
+        columns[0],
+        { ...columns[1], name: 'name', columnType: 'varchar(64)' },
+        {
+          ...columns[0],
+          name: 'parent_id',
+          columnType: 'int',
+          defaultValue: '0',
+          comment: '上级ID'
+        },
+        columns[5]
+      ];
+      const treeSchema = inferSchema({ name: 'biz_category', comment: '分类' }, treeColumns);
+      assert.deepEqual(treeSchema.tree, { parentField: 'parentId', labelField: 'name' });
+      const preview = await previewGeneration(treeSchema, treeWorkspace);
+      const service = preview.files.find((file) => file.path.endsWith('category.service.ts'));
+      assert.ok(service?.content.includes('buildTree'));
+      assert.ok(service?.content.includes('assertParentAvailable'));
+      const view = preview.files.find((file) => file.path.endsWith('index.vue'));
+      assert.ok(view?.content.includes('row-key="id"'));
+      assert.ok(view?.content.includes(':tree-props="{ children: \'children\' }"'));
+      assert.ok(view?.content.includes('el-tree-select'));
+      const types = preview.files.find((file) => file.path === 'apps/web/src/api/types.ts');
+      assert.ok(types?.content.includes('children?: CategoryItem[];'));
+    } finally {
+      rmSync(treeWorkspace, { recursive: true, force: true });
+    }
+  }
+
+  // 11. M2：主子表模板
+  {
+    const childWorkspace = createWorkspace();
+    try {
+      const orderSchema = inferSchema({ name: 'biz_order', comment: '订单' }, [
+        columns[0],
+        columns[1],
+        columns[5]
+      ]);
+      orderSchema.children = [
+        {
+          tableName: 'biz_order_item',
+          resourceName: 'order-item',
+          entityName: 'OrderItem',
+          businessName: '订单明细',
+          businessNameEn: 'Order Item',
+          foreignKey: 'orderId',
+          foreignKeyColumn: 'order_id',
+          foreignKeyType: 'int',
+          fields: inferSchema({ name: 'biz_order_item', comment: '订单明细' }, [
+            columns[0],
+            columns[1],
+            columns[2],
+            columns[5]
+          ]).fields.filter((field) => !field.system)
+        }
+      ];
+      const preview = await previewGeneration(orderSchema, childWorkspace);
+      const paths = preview.files.map((file) => file.path);
+      assert.ok(paths.includes('apps/server/src/modules/order/entities/order-item.entity.ts'));
+      const dto = preview.files.find((file) => file.path.endsWith('order.dto.ts'));
+      assert.ok(dto?.content.includes('export class CreateOrderItemDto'));
+      assert.ok(dto?.content.includes('children?: CreateOrderItemDto[]'));
+      const service = preview.files.find((file) => file.path.endsWith('order.service.ts'));
+      assert.ok(service?.content.includes('saveChildren'));
+      assert.ok(service?.content.includes('this.dataSource.transaction'));
+      const types = preview.files.find((file) => file.path === 'apps/web/src/api/types.ts');
+      assert.ok(types?.content.includes('export interface OrderItemItem'));
+      assert.ok(types?.content.includes('children?: OrderItemItem[];'));
+      const view = preview.files.find((file) => file.path.endsWith('index.vue'));
+      assert.ok(view?.content.includes('addChild'));
+      assert.ok(view?.content.includes('childrenTitle'));
+
+      const applied = await applyGeneration(orderSchema, childWorkspace);
+      await rollbackGeneration(applied.record.id, childWorkspace);
+    } finally {
+      rmSync(childWorkspace, { recursive: true, force: true });
+    }
+  }
+
+  // 12. 已有手写实体时跳过实体生成
   {
     const legacyWorkspace = createWorkspace();
     try {

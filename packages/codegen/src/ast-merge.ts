@@ -40,6 +40,11 @@ function readStringProperty(object: ObjectLiteralExpression, name: string): stri
   return initializer && Node.isStringLiteral(initializer) ? initializer.getLiteralValue() : undefined;
 }
 
+/** 对象属性名：合法标识符直接输出，其余（如带中划线的资源标识）加引号 */
+function propertyName(name: string): string {
+  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name) ? name : `'${escapeSingleQuote(name)}'`;
+}
+
 /** 在 app.module.ts 中注册新模块（import + imports 数组） */
 export function mergeAppModule(content: string, schema: CodegenSchema): string {
   const source = createSource(content, 'app.module.ts');
@@ -100,11 +105,18 @@ function buildMenuSeeds(schema: CodegenSchema, parentKey?: string): MenuSeedSnip
     permission: `${permPrefix}:list`,
     sort: schema.menuSort
   };
-  const buttons: MenuSeedSnippet[] = [
+  const buttonDefs = [
     { suffix: 'create', label: '新增', sort: 1 },
     { suffix: 'update', label: '编辑', sort: 2 },
-    { suffix: 'delete', label: '删除', sort: 3 }
-  ].map((item) => ({
+    { suffix: 'delete', label: '删除', sort: 3 },
+    ...(schema.excel
+      ? [
+          { suffix: 'export', label: '导出', sort: 4 },
+          { suffix: 'import', label: '导入', sort: 5 }
+        ]
+      : [])
+  ];
+  const buttons: MenuSeedSnippet[] = buttonDefs.map((item) => ({
     key: `${key}-${item.suffix}`,
     parentKey: key,
     name: `${item.label}${schema.businessName}`,
@@ -128,28 +140,51 @@ export function mergeSeed(content: string, schema: CodegenSchema): { content: st
     .getElements()
     .filter((element): element is ObjectLiteralExpression => Node.isObjectLiteralExpression(element));
 
-  let parentKey: string | undefined;
-  if (schema.parentMenuPath) {
-    const parentEntry = entries.find((entry) => readStringProperty(entry, 'path') === schema.parentMenuPath);
-    parentKey = parentEntry ? readStringProperty(parentEntry, 'key') : undefined;
-    if (!parentKey) {
-      warnings.push(
-        `未在 seed.ts 的 MENU_SEEDS 中找到路径 ${schema.parentMenuPath} 的上级菜单，新菜单将作为顶级菜单插入，请生成后手工调整 parentKey`
-      );
-    }
-  }
-
   const existingPaths = new Set(entries.map((entry) => readStringProperty(entry, 'path')).filter(Boolean));
   const existingPermissions = new Set(
     entries.map((entry) => readStringProperty(entry, 'permission')).filter(Boolean)
   );
   const existingKeys = new Set(entries.map((entry) => readStringProperty(entry, 'key')).filter(Boolean));
 
+  let parentKey: string | undefined;
+  if (schema.parentMenuPath) {
+    const parentEntry = entries.find((entry) => readStringProperty(entry, 'path') === schema.parentMenuPath);
+    parentKey = parentEntry ? readStringProperty(parentEntry, 'key') : undefined;
+    if (!parentKey) {
+      // 上级菜单来自数据库且不在 seed.ts 中时，若前端提供了目录名则自动补建目录种子，避免退化为顶级菜单
+      const dirKey = schema.parentMenuPath.replace(/^\//, '').replace(/\//g, '-');
+      if (schema.parentMenuName && dirKey && !existingKeys.has(dirKey)) {
+        initializer.addElement(
+          toTsLiteral({
+            key: dirKey,
+            name: schema.parentMenuName,
+            type: 'dir',
+            path: schema.parentMenuPath,
+            icon: 'Folder',
+            sort: 10
+          })
+        );
+        existingKeys.add(dirKey);
+        existingPaths.add(schema.parentMenuPath);
+        parentKey = dirKey;
+      } else if (schema.parentMenuName && dirKey) {
+        parentKey = dirKey;
+      } else {
+        warnings.push(
+          `未在 seed.ts 的 MENU_SEEDS 中找到路径 ${schema.parentMenuPath} 的上级菜单，新菜单将作为顶级菜单插入，请生成后手工调整 parentKey`
+        );
+      }
+    }
+  }
+
   for (const seed of buildMenuSeeds(schema, parentKey)) {
     if (seed.type === 'menu') {
       if (existingPaths.has(seed.path ?? '') || existingKeys.has(seed.key)) continue;
-    } else if (existingPermissions.has(seed.permission ?? '')) {
-      continue;
+      existingPaths.add(seed.path ?? '');
+      existingKeys.add(seed.key);
+    } else {
+      if (existingPermissions.has(seed.permission ?? '')) continue;
+      existingPermissions.add(seed.permission ?? '');
     }
     initializer.addElement(toTsLiteral(seed));
   }
@@ -189,7 +224,7 @@ export function mergeLocale(content: string, schema: CodegenSchema, locale: 'zh'
   if (!moduleProperty) {
     root.addPropertyAssignment({
       name: schema.moduleName,
-      initializer: `{\n  ${schema.resourceName}: ${valueText}\n}`
+      initializer: `{\n  ${propertyName(schema.resourceName)}: ${valueText}\n}`
     });
   } else {
     const moduleObject = moduleProperty.getInitializer();
@@ -200,7 +235,10 @@ export function mergeLocale(content: string, schema: CodegenSchema, locale: 'zh'
     if (resourceProperty) {
       resourceProperty.setInitializer(valueText);
     } else {
-      moduleObject.addPropertyAssignment({ name: schema.resourceName, initializer: valueText });
+      moduleObject.addPropertyAssignment({
+        name: propertyName(schema.resourceName),
+        initializer: valueText
+      });
     }
   }
 
@@ -246,18 +284,48 @@ export function mergeMenuMap(content: string, schema: CodegenSchema): string {
   return source.getFullText();
 }
 
+/** 子表实体在 api/types.ts 中对应的属性列表 */
+function buildChildInterfaceProperties(child: NonNullable<CodegenSchema['children']>[number]) {
+  const properties: Array<{ name: string; type: string }> = [{ name: 'id', type: 'number' }];
+  for (const field of child.fields.filter((item) => !item.system)) {
+    properties.push({ name: field.name, type: field.tsType === 'Date' ? 'string' : field.tsType });
+  }
+  properties.push({ name: 'createdAt', type: 'string' }, { name: 'updatedAt', type: 'string' });
+  return properties;
+}
+
 /** 在 api/types.ts 中新增（或更新）实体接口 */
 export function mergeApiTypes(content: string, schema: CodegenSchema): string {
   const source = createSource(content, 'types.ts');
+
+  const children = schema.children ?? [];
+  for (const child of children) {
+    const childInterface = `${child.entityName}Item`;
+    const existingChild = source.getInterface(childInterface);
+    if (existingChild) existingChild.remove();
+    source.addInterface({
+      name: childInterface,
+      isExported: true,
+      properties: buildChildInterfaceProperties(child)
+    });
+  }
+
   const interfaceName = `${schema.entityName}Item`;
   const existing = source.getInterface(interfaceName);
   if (existing) existing.remove();
+  const properties = buildItemInterfaceProperties(schema);
+  if (schema.tree && !children.length) {
+    properties.push({ name: 'children', type: `${interfaceName}[]` });
+  } else if (children.length) {
+    properties.push({ name: 'children', type: `${children[0].entityName}Item[]` });
+  }
   source.addInterface({
     name: interfaceName,
     isExported: true,
-    properties: buildItemInterfaceProperties(schema).map((property) => ({
+    properties: properties.map((property) => ({
       name: property.name,
-      type: property.type
+      type: property.type,
+      ...(property.name === 'children' ? { hasQuestionToken: true } : {})
     }))
   });
   return source.getFullText();

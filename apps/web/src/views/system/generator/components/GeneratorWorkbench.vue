@@ -63,6 +63,7 @@
               :render-after-expand="false"
               :placeholder="t('system.generator.basic.parentMenuPlaceholder')"
               style="width: 100%"
+              @change="handleParentMenuChange"
             />
           </el-form-item>
           <el-form-item :label="t('system.generator.basic.menuIcon')" prop="menuIcon">
@@ -71,7 +72,73 @@
           <el-form-item :label="t('system.generator.basic.menuSort')" prop="menuSort">
             <el-input-number v-model="schema.menuSort" :min="0" :max="9999" controls-position="right" />
           </el-form-item>
+          <el-form-item :label="t('system.generator.basic.excel')">
+            <el-switch v-model="schema.excel" />
+            <div class="form-tip">{{ t('system.generator.basic.excelTip') }}</div>
+          </el-form-item>
+          <el-form-item :label="t('system.generator.basic.tree')">
+            <el-switch v-model="treeEnabled" :disabled="hasChildren" />
+            <div class="form-tip">{{ t('system.generator.basic.treeTip') }}</div>
+          </el-form-item>
+          <template v-if="schema.tree">
+            <el-form-item :label="t('system.generator.basic.treeParentField')">
+              <el-select v-model="schema.tree.parentField" style="width: 100%">
+                <el-option
+                  v-for="field in numberFieldOptions"
+                  :key="field.name"
+                  :label="`${field.label} (${field.name})`"
+                  :value="field.name"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="t('system.generator.basic.treeLabelField')">
+              <el-select v-model="schema.tree.labelField" style="width: 100%">
+                <el-option
+                  v-for="field in stringFieldOptions"
+                  :key="field.name"
+                  :label="`${field.label} (${field.name})`"
+                  :value="field.name"
+                />
+              </el-select>
+            </el-form-item>
+          </template>
         </el-form>
+
+        <div class="m2-section">
+          <div class="m2-section__header">
+            <span class="m2-section__title">{{ t('system.generator.basic.children') }}</span>
+            <el-button
+              link
+              type="primary"
+              :icon="Plus"
+              :disabled="!!schema.tree || hasChildren"
+              @click="openChildDialog"
+            >
+              {{ t('system.generator.basic.addChild') }}
+            </el-button>
+          </div>
+          <div class="form-tip">{{ t('system.generator.basic.childrenTip') }}</div>
+          <el-table v-if="hasChildren" :data="schema.children" border size="small" class="child-config-table">
+            <el-table-column
+              :label="t('system.generator.basic.childTable')"
+              prop="tableName"
+              min-width="160"
+            />
+            <el-table-column :label="t('system.generator.basic.childForeignKey')" min-width="160">
+              <template #default="{ row }">{{ row.foreignKeyColumn }} → {{ row.foreignKey }}</template>
+            </el-table-column>
+            <el-table-column :label="t('system.generator.basic.childResource')" min-width="180">
+              <template #default="{ row }">{{ row.businessName }} ({{ row.resourceName }})</template>
+            </el-table-column>
+            <el-table-column :label="t('common.actions')" width="90" align="center">
+              <template #default="{ $index }">
+                <el-button link type="danger" @click="removeChildConfig($index)">
+                  {{ t('common.delete') }}
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
       </div>
 
       <!-- 第二步：字段配置 -->
@@ -114,6 +181,47 @@
                   :value="option.value"
                 />
               </el-select>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('system.generator.fields.dict')" width="150">
+            <template #default="{ row }">
+              <el-select
+                v-model="row.dictCode"
+                size="small"
+                clearable
+                filterable
+                :disabled="row.system"
+                :placeholder="t('system.generator.fields.dictPlaceholder')"
+              >
+                <el-option
+                  v-for="dict in dictOptions"
+                  :key="dict.code"
+                  :label="`${dict.name} (${dict.code})`"
+                  :value="dict.code"
+                />
+              </el-select>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('system.generator.fields.relation')" width="150">
+            <template #default="{ row }">
+              <el-tag
+                v-if="row.relation"
+                type="success"
+                size="small"
+                closable
+                @close="clearRelation(row as CodegenFieldConfig)"
+              >
+                {{ row.relation.tableName }}
+              </el-tag>
+              <el-button
+                v-else
+                link
+                type="primary"
+                :disabled="row.system"
+                @click="openRelationDialog(row as CodegenFieldConfig)"
+              >
+                {{ t('system.generator.fields.setRelation') }}
+              </el-button>
             </template>
           </el-table-column>
           <el-table-column :label="t('system.generator.fields.list')" width="78" align="center">
@@ -279,6 +387,110 @@
         </div>
       </div>
     </div>
+
+    <!-- 字段关联配置 -->
+    <el-dialog
+      v-model="relationDialogVisible"
+      :title="t('system.generator.relation.title')"
+      width="560px"
+      append-to-body
+      destroy-on-close
+    >
+      <el-form label-width="130px">
+        <el-form-item :label="t('system.generator.relation.field')">
+          {{ relationField?.label }} ({{ relationField?.name }})
+        </el-form-item>
+        <el-form-item :label="t('system.generator.relation.table')">
+          <el-select
+            v-model="relationForm.tableName"
+            filterable
+            style="width: 100%"
+            @change="handleRelationTableChange"
+          >
+            <el-option
+              v-for="table in relationTableOptions"
+              :key="table.name"
+              :label="`${table.name}${table.comment ? ` - ${table.comment}` : ''}`"
+              :value="table.name"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="t('system.generator.relation.apiPath')">
+          <el-input v-model="relationForm.apiPath" />
+          <div class="form-tip">{{ t('system.generator.relation.apiPathTip') }}</div>
+        </el-form-item>
+        <el-form-item :label="t('system.generator.relation.labelField')">
+          <el-select v-model="relationForm.labelField" filterable style="width: 100%">
+            <el-option
+              v-for="column in relationLabelColumns"
+              :key="column.property"
+              :label="`${column.label} (${column.property})`"
+              :value="column.property"
+            />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="relationDialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" @click="saveRelation">{{ t('common.confirm') }}</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 主子表配置 -->
+    <el-dialog
+      v-model="childDialogVisible"
+      :title="t('system.generator.child.title')"
+      width="620px"
+      append-to-body
+      destroy-on-close
+    >
+      <el-form label-width="130px">
+        <el-form-item :label="t('system.generator.child.table')">
+          <el-select
+            v-model="childForm.tableName"
+            filterable
+            style="width: 100%"
+            @change="handleChildTableChange"
+          >
+            <el-option
+              v-for="table in childTableOptions"
+              :key="table.name"
+              :label="`${table.name}${table.comment ? ` - ${table.comment}` : ''}`"
+              :value="table.name"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="t('system.generator.child.foreignKey')">
+          <el-select
+            v-model="childForm.foreignKeyColumn"
+            filterable
+            style="width: 100%"
+            :disabled="!childForm.tableName"
+          >
+            <el-option
+              v-for="column in childFkColumns"
+              :key="column.name"
+              :label="`${column.label} (${column.name})`"
+              :value="column.name"
+            />
+          </el-select>
+          <div class="form-tip">{{ t('system.generator.child.foreignKeyTip') }}</div>
+        </el-form-item>
+        <el-form-item v-if="childDraft" :label="t('system.generator.child.resource')">
+          {{ childDraft.businessName }} ({{ childDraft.resourceName }} / {{ childDraft.entityName }})
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="childDialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button
+          type="primary"
+          :disabled="!childDraft || !childForm.foreignKeyColumn"
+          @click="saveChildConfig"
+        >
+          {{ t('common.confirm') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </el-drawer>
 </template>
 
@@ -296,6 +508,7 @@ import {
   rollbackGenerator
 } from '@/api/generator';
 import type {
+  CodegenChildConfig,
   CodegenFieldConfig,
   CodegenFileResult,
   CodegenMenuNode,
@@ -304,9 +517,9 @@ import type {
   CodegenSchema,
   CodegenTableItem
 } from '@admin/shared';
-import { CopyDocument, Download, Refresh, Upload } from '@element-plus/icons-vue';
+import { CopyDocument, Download, Plus, Refresh, Upload } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
-import { computed, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 defineOptions({ name: 'GeneratorWorkbench' });
@@ -320,6 +533,8 @@ interface MenuOption {
 const props = defineProps<{
   modelValue: boolean;
   table: CodegenTableItem | null;
+  /** 从生成记录升级预览时直接带入已有 Schema */
+  presetSchema?: CodegenSchema | null;
 }>();
 
 const emit = defineEmits<{
@@ -345,6 +560,82 @@ const selectedPath = ref('');
 const viewMode = ref<'diff' | 'full'>('full');
 const lastRecordId = ref<string | null>(null);
 const basicFormRef = ref<FormInstance>();
+
+// M2：字典、关联字段、主子表配置状态
+const relationDialogVisible = ref(false);
+const relationField = ref<CodegenFieldConfig | null>(null);
+const relationForm = reactive({ tableName: '', apiPath: '', labelField: '' });
+const childDialogVisible = ref(false);
+const childDraft = ref<CodegenSchema | null>(null);
+const childForm = reactive({ tableName: '', foreignKeyColumn: '' });
+
+const dictOptions = computed(() => meta.value?.dicts ?? []);
+const relationTableOptions = computed(() => meta.value?.relationTables ?? []);
+const hasChildren = computed(() => (schema.value?.children?.length ?? 0) > 0);
+const numberFieldOptions = computed(
+  () => schema.value?.fields.filter((field) => !field.system && field.tsType === 'number') ?? []
+);
+const stringFieldOptions = computed(
+  () => schema.value?.fields.filter((field) => !field.system && field.tsType === 'string') ?? []
+);
+const treeEnabled = computed({
+  get: () => Boolean(schema.value?.tree),
+  set: (value: boolean) => {
+    const current = schema.value;
+    if (!current) return;
+    if (!value) {
+      current.tree = null;
+      return;
+    }
+    if (hasChildren.value) return;
+    const parentCandidate =
+      current.fields.find(
+        (field) => !field.system && (field.columnName === 'parent_id' || field.name === 'parentId')
+      ) ?? current.fields.find((field) => !field.system && field.tsType === 'number');
+    if (!parentCandidate) {
+      ElMessage.warning(t('system.generator.basic.treeNoParentField'));
+      return;
+    }
+    const labelCandidate =
+      current.fields.find((field) => !field.system && field.name === 'name') ??
+      current.fields.find(
+        (field) => !field.system && field.tsType === 'string' && field.component === 'input'
+      );
+    if (!labelCandidate) {
+      ElMessage.warning(t('system.generator.basic.treeNoLabelField'));
+      return;
+    }
+    parentCandidate.required = false;
+    parentCandidate.query = false;
+    parentCandidate.form = true;
+    current.tree = { parentField: parentCandidate.name, labelField: labelCandidate.name };
+  }
+});
+
+const relationLabelColumns = computed(() => {
+  const table = relationTableOptions.value.find((item) => item.name === relationForm.tableName);
+  return (table?.columns ?? []).map((column) => ({
+    ...column,
+    property: toCamel(column.name)
+  }));
+});
+
+const childTableOptions = computed(() =>
+  relationTableOptions.value.filter((table) => table.name !== schema.value?.tableName)
+);
+const childFkColumns = computed(() => {
+  const table = relationTableOptions.value.find((item) => item.name === childForm.tableName);
+  return table?.columns ?? [];
+});
+
+function toCamel(value: string): string {
+  return value.replace(/_([a-z0-9])/g, (_, char: string) => char.toUpperCase());
+}
+
+function guessApiPath(tableName: string): string {
+  const base = tableName.replace(/^(biz|sys)_/, '').replace(/_/g, '-');
+  return `${tableName.startsWith('sys_') ? 'system' : 'business'}/${base}s`;
+}
 
 const componentOptions = computed(() => [
   { label: t('system.generator.fields.components.input'), value: 'input' },
@@ -410,20 +701,141 @@ function toMenuOptions(items: CodegenMenuNode[]): MenuOption[] {
   }));
 }
 
+function findMenuLabel(items: MenuOption[], path: string): string {
+  for (const item of items) {
+    if (item.value === path) return item.label;
+    const matched = item.children ? findMenuLabel(item.children, path) : '';
+    if (matched) return matched;
+  }
+  return '';
+}
+
+function handleParentMenuChange(path: string | undefined): void {
+  if (!schema.value) return;
+  schema.value.parentMenuName = path ? findMenuLabel(menuOptions.value, path) : '';
+}
+
+function normalizeSchema(input: CodegenSchema): CodegenSchema {
+  return {
+    ...input,
+    parentMenuPath: input.parentMenuPath || '',
+    parentMenuName: input.parentMenuName || '',
+    menuIcon: input.menuIcon || 'Document',
+    businessNameEn: input.businessNameEn || input.businessName,
+    menuSort: Number(input.menuSort) || 0,
+    excel: Boolean(input.excel),
+    tree: input.tree ?? null,
+    children: input.children ?? [],
+    fields: input.fields.map((field) => ({
+      ...field,
+      labelEn: field.labelEn || field.label,
+      dictCode: field.dictCode || undefined,
+      relation: field.relation ?? null
+    }))
+  };
+}
+
+function openRelationDialog(field: CodegenFieldConfig): void {
+  relationField.value = field;
+  relationForm.tableName = field.relation?.tableName ?? '';
+  relationForm.apiPath = field.relation?.apiPath ?? '';
+  relationForm.labelField = field.relation?.labelField ?? '';
+  relationDialogVisible.value = true;
+}
+
+function handleRelationTableChange(tableName: string): void {
+  relationForm.apiPath = guessApiPath(tableName);
+  const table = relationTableOptions.value.find((item) => item.name === tableName);
+  const labelColumn = table?.columns.find((column) => column.name === 'name') ?? table?.columns[0];
+  relationForm.labelField = labelColumn ? toCamel(labelColumn.name) : '';
+}
+
+function saveRelation(): void {
+  if (!relationField.value) return;
+  if (!relationForm.tableName || !relationForm.apiPath || !relationForm.labelField) {
+    ElMessage.warning(t('system.generator.relation.invalidTip'));
+    return;
+  }
+  relationField.value.relation = {
+    tableName: relationForm.tableName,
+    apiPath: relationForm.apiPath,
+    labelField: relationForm.labelField
+  };
+  relationDialogVisible.value = false;
+}
+
+function clearRelation(field: CodegenFieldConfig): void {
+  field.relation = null;
+}
+
+function openChildDialog(): void {
+  childForm.tableName = '';
+  childForm.foreignKeyColumn = '';
+  childDraft.value = null;
+  childDialogVisible.value = true;
+}
+
+async function handleChildTableChange(tableName: string): Promise<void> {
+  childDraft.value = null;
+  childForm.foreignKeyColumn = '';
+  if (!tableName) return;
+  childDraft.value = normalizeSchema(await getTableSchema(tableName));
+  const table = relationTableOptions.value.find((item) => item.name === tableName);
+  const fkColumn = table?.columns.find((column) => column.name.endsWith('_id'));
+  childForm.foreignKeyColumn = fkColumn?.name ?? '';
+}
+
+function saveChildConfig(): void {
+  const draft = childDraft.value;
+  if (!draft || !childForm.tableName || !childForm.foreignKeyColumn) return;
+  const table = relationTableOptions.value.find((item) => item.name === childForm.tableName);
+  const fkColumn = table?.columns.find((column) => column.name === childForm.foreignKeyColumn);
+  const dataType = fkColumn?.dataType ?? 'int';
+  const foreignKeyType = ['bigint', 'smallint', 'mediumint', 'int', 'tinyint'].includes(dataType)
+    ? dataType
+    : 'int';
+  const foreignKey = toCamel(childForm.foreignKeyColumn);
+  const child: CodegenChildConfig = {
+    tableName: childForm.tableName,
+    resourceName: draft.resourceName,
+    entityName: draft.entityName,
+    businessName: draft.businessName,
+    businessNameEn: draft.businessNameEn,
+    foreignKey,
+    foreignKeyColumn: childForm.foreignKeyColumn,
+    foreignKeyType,
+    fields: draft.fields.filter(
+      (field) => !field.system && field.columnName !== childForm.foreignKeyColumn && field.name !== foreignKey
+    )
+  };
+  if (!schema.value) return;
+  schema.value.children = [child];
+  childDialogVisible.value = false;
+}
+
+function removeChildConfig(index: number): void {
+  schema.value?.children?.splice(index, 1);
+}
+
 /** 提交前补齐可选字段的默认值，保证与后端校验规则一致 */
 function buildSchema(): CodegenSchema {
   const current = schema.value as CodegenSchema;
-  return {
+  return normalizeSchema({
     ...current,
-    parentMenuPath: current.parentMenuPath || '',
-    menuIcon: current.menuIcon || 'Document',
-    businessNameEn: current.businessNameEn || current.businessName,
-    menuSort: Number(current.menuSort) || 0,
     fields: current.fields.map((field) => ({
       ...field,
-      labelEn: field.labelEn || field.label
+      dictCode: field.dictCode || undefined,
+      relation: field.relation ?? null
+    })),
+    children: (current.children ?? []).map((child) => ({
+      ...child,
+      fields: child.fields.map((field) => ({
+        ...field,
+        dictCode: field.dictCode || undefined,
+        relation: field.relation ?? null
+      }))
     }))
-  };
+  });
 }
 
 function fileName(path: string): string {
@@ -451,24 +863,31 @@ function handleFormToggle(row: CodegenFieldConfig): void {
 }
 
 async function init(): Promise<void> {
-  if (!props.table) return;
+  if (!props.table && !props.presetSchema) return;
   step.value = 0;
   schema.value = null;
   preview.value = null;
   selectedPath.value = '';
   lastRecordId.value = null;
+  relationDialogVisible.value = false;
+  childDialogVisible.value = false;
   loadingSchema.value = true;
   try {
     const [draft, environment, menus] = await Promise.all([
-      getTableSchema(props.table.name),
+      props.presetSchema ? Promise.resolve(props.presetSchema) : getTableSchema(props.table!.name),
       getGeneratorMeta(),
       listGeneratorMenus()
     ]);
-    schema.value = draft;
+    schema.value = normalizeSchema(JSON.parse(JSON.stringify(draft)) as CodegenSchema);
     meta.value = environment;
     menuOptions.value = toMenuOptions(menus);
   } finally {
     loadingSchema.value = false;
+  }
+  // 从记录进入升级预览时直接进入预览步骤，复用现有 diff 能力
+  if (props.presetSchema && schema.value) {
+    step.value = 2;
+    await loadPreview();
   }
 }
 
@@ -691,6 +1110,29 @@ watch(
 
 .field-table {
   width: 100%;
+}
+
+.m2-section {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--el-border-radius-base);
+
+  &__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+
+  &__title {
+    font-size: 14px;
+    font-weight: 600;
+  }
+}
+
+.child-config-table {
+  margin-top: 8px;
 }
 
 .preview-toolbar {

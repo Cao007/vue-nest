@@ -33,7 +33,7 @@ function parseDefaultValue(raw: string | null, tsType: CodegenFieldType): string
 }
 
 /** 推断单个字段的生成配置 */
-export function inferField(column: TableColumnMeta): CodegenFieldConfig {
+export function inferField(column: TableColumnMeta, dictCodes: string[] = []): CodegenFieldConfig {
   const name = toCamelCase(column.name) || column.name;
   const dataType = column.dataType.toLowerCase();
   const label = column.comment.trim() || name;
@@ -102,6 +102,8 @@ export function inferField(column: TableColumnMeta): CodegenFieldConfig {
   const query =
     form &&
     (component === 'switch' || (component === 'input' && /(name|title|code|no|sn|keyword)$/i.test(name)));
+  // 列名与字典编码完全一致时自动绑定字典，未命中则不猜测，避免误绑
+  const dictCode = dictCodes.includes(column.name) ? column.name : undefined;
 
   return {
     ...base,
@@ -113,16 +115,36 @@ export function inferField(column: TableColumnMeta): CodegenFieldConfig {
     query,
     form,
     system: false,
-    defaultValue
+    defaultValue,
+    ...(dictCode ? { dictCode } : {})
   };
 }
 
 /** 根据表与列元信息推断一份完整的生成配置 */
-export function inferSchema(table: TableMeta, columns: TableColumnMeta[]): CodegenSchema {
+export function inferSchema(
+  table: TableMeta,
+  columns: TableColumnMeta[],
+  options: { dictCodes?: string[] } = {}
+): CodegenSchema {
   const resourceName = toKebabCase(stripTablePrefix(table.name)) || toKebabCase(table.name) || 'resource';
   const moduleName = table.name.startsWith('sys_') ? 'system' : 'business';
   const entityName = toPascalCase(resourceName) || 'Resource';
   const businessName = table.comment.trim() || entityName;
+  const fields = columns.map((column) => inferField(column, options.dictCodes ?? []));
+
+  // 存在 parent_id 列时默认启用树形配置，父字段设为非必填并允许通过表单选择上级
+  const parentField = fields.find((field) => !field.system && field.columnName === 'parent_id');
+  let tree: CodegenSchema['tree'] = null;
+  if (parentField) {
+    parentField.required = false;
+    parentField.query = false;
+    const labelCandidate =
+      fields.find((field) => field.name === 'name' && !field.system) ??
+      fields.find((field) => field.tsType === 'string' && field.component === 'input' && !field.system);
+    if (labelCandidate) {
+      tree = { parentField: parentField.name, labelField: labelCandidate.name };
+    }
+  }
 
   return {
     tableName: table.name,
@@ -135,8 +157,12 @@ export function inferSchema(table: TableMeta, columns: TableColumnMeta[]): Codeg
     apiPath: `${moduleName}/${resourceName}s`,
     routePath: `/${moduleName}/${resourceName}`,
     parentMenuPath: moduleName === 'system' ? '/system' : '',
+    parentMenuName: '',
     menuIcon: 'Document',
     menuSort: 10,
-    fields: columns.map(inferField)
+    fields,
+    excel: false,
+    tree,
+    children: []
   };
 }

@@ -48,7 +48,12 @@
       </template>
     </DataTable>
 
-    <GeneratorWorkbench v-model="workbenchVisible" :table="currentTable" @applied="handleApplied" />
+    <GeneratorWorkbench
+      v-model="workbenchVisible"
+      :table="currentTable"
+      :preset-schema="presetSchema"
+      @applied="handleApplied"
+    />
 
     <!-- 生成记录 -->
     <el-dialog
@@ -75,6 +80,9 @@
         <el-table-column :label="t('system.generator.recordColumns.time')" min-width="170">
           <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
         </el-table-column>
+        <el-table-column :label="t('system.generator.recordColumns.version')" width="100" align="center">
+          <template #default="{ row }">v{{ row.generatorVersion || '1.0' }}</template>
+        </el-table-column>
         <el-table-column :label="t('system.generator.recordColumns.status')" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.rolledBackAt ? 'info' : 'success'" size="small">
@@ -86,8 +94,16 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="t('system.generator.recordColumns.actions')" width="110" align="center">
+        <el-table-column :label="t('system.generator.recordColumns.actions')" width="170" align="center">
           <template #default="{ row }">
+            <el-button
+              v-perms="'system:generator:preview'"
+              link
+              type="primary"
+              @click="handleUpgrade(row as CodegenApplyRecord)"
+            >
+              {{ t('system.generator.upgradePreview') }}
+            </el-button>
             <el-button
               v-perms="'system:generator:rollback'"
               link
@@ -111,7 +127,7 @@ import TableColumnSetting from '@/components/TableColumnSetting.vue';
 import GeneratorWorkbench from './components/GeneratorWorkbench.vue';
 import { useTableColumns } from '@/composables/useTableColumns';
 import { listGeneratorRecords, listGeneratorTables, rollbackGenerator } from '@/api/generator';
-import type { CodegenApplyRecord, CodegenTableItem } from '@admin/shared';
+import type { CodegenApplyRecord, CodegenSchema, CodegenTableItem } from '@admin/shared';
 import { formatDateTime } from '@/utils/format';
 import { Refresh, Search, Tickets } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -150,6 +166,7 @@ const tables = ref<CodegenTableItem[]>([]);
 
 const workbenchVisible = ref(false);
 const currentTable = ref<CodegenTableItem | null>(null);
+const presetSchema = ref<CodegenSchema | null>(null);
 
 const recordsVisible = ref(false);
 const recordsLoading = ref(false);
@@ -170,7 +187,15 @@ function handleReset(): void {
 }
 
 function openWorkbench(row: CodegenTableItem): void {
+  presetSchema.value = null;
   currentTable.value = row;
+  workbenchVisible.value = true;
+}
+
+function handleUpgrade(row: CodegenApplyRecord): void {
+  recordsVisible.value = false;
+  presetSchema.value = row.schema;
+  currentTable.value = null;
   workbenchVisible.value = true;
 }
 

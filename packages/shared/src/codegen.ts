@@ -9,6 +9,16 @@ export type CodegenFieldComponent = 'input' | 'textarea' | 'number' | 'switch' |
 /** 字段对应的 TypeScript 类型 */
 export type CodegenFieldType = 'string' | 'number' | 'boolean' | 'Date';
 
+/** 字段的外键关联配置：前端生成下拉选择并回显标签 */
+export interface CodegenRelationConfig {
+  /** 关联目标表名，如 biz_category */
+  tableName: string;
+  /** 关联目标列表接口路径，如 business/categorys */
+  apiPath: string;
+  /** 下拉展示字段（目标实体属性名），如 name */
+  labelField: string;
+}
+
 /** 单个字段的生成配置 */
 export interface CodegenFieldConfig {
   /** 数据库列名，如 product_name */
@@ -41,6 +51,40 @@ export interface CodegenFieldConfig {
   nullable: boolean;
   /** 数据库默认值（简单字面量） */
   defaultValue?: string | null;
+  /** 绑定的字典编码：列表用 DictTag、表单/查询用下拉选择 */
+  dictCode?: string | null;
+  /** 外键关联配置：目标资源接口与展示字段 */
+  relation?: CodegenRelationConfig | null;
+}
+
+/** 树形表配置 */
+export interface CodegenTreeConfig {
+  /** 父节点字段名（实体属性名），如 parentId */
+  parentField: string;
+  /** 节点显示字段名（实体属性名），如 name */
+  labelField: string;
+}
+
+/** 主子表的子表配置 */
+export interface CodegenChildConfig {
+  /** 子表表名 */
+  tableName: string;
+  /** 子资源标识（短横线命名） */
+  resourceName: string;
+  /** 子实体类名（大驼峰） */
+  entityName: string;
+  /** 中文业务名 */
+  businessName: string;
+  /** 英文业务名 */
+  businessNameEn: string;
+  /** 外键属性名（小驼峰），保存父表主键 */
+  foreignKey: string;
+  /** 外键列名（下划线命名） */
+  foreignKeyColumn: string;
+  /** 外键列类型（TypeORM 类型字符串），默认 int */
+  foreignKeyType?: string;
+  /** 子表字段配置（不含外键列与系统字段） */
+  fields: CodegenFieldConfig[];
 }
 
 /** 一个资源的完整生成配置 */
@@ -63,9 +107,17 @@ export interface CodegenSchema {
   routePath: string;
   /** 上级菜单 path，空串表示顶级菜单 */
   parentMenuPath: string;
+  /** 上级菜单名称：当上级菜单不在 seed.ts 中时用于自动补建目录种子 */
+  parentMenuName?: string;
   menuIcon: string;
   menuSort: number;
   fields: CodegenFieldConfig[];
+  /** 是否生成 Excel 导出、模板下载与导入能力 */
+  excel?: boolean;
+  /** 树形表配置；未开启时为 null 或未定义 */
+  tree?: CodegenTreeConfig | null;
+  /** 主子表的子表配置列表 */
+  children?: CodegenChildConfig[];
 }
 
 /** 生成文件的变更状态 */
@@ -100,13 +152,25 @@ export interface CodegenTableItem {
   createdAt: string | null;
 }
 
+/** 写入记录中的文件条目 */
+export interface CodegenApplyFile {
+  path: string;
+  action: 'create' | 'update';
+  /** 写入完成后的内容哈希，用于撤销前校验文件是否被其他任务修改 */
+  hash?: string;
+}
+
 /** 写入记录 */
 export interface CodegenApplyRecord {
   id: string;
   createdAt: string;
   schema: CodegenSchema;
-  files: Array<{ path: string; action: 'create' | 'update' }>;
+  files: CodegenApplyFile[];
   rolledBackAt?: string | null;
+  /** 生成时使用的模板版本 */
+  generatorVersion?: string;
+  /** 生成时 Schema 的内容摘要 */
+  schemaHash?: string;
 }
 
 /** 写入结果 */
@@ -114,10 +178,34 @@ export interface CodegenApplyResult {
   record: CodegenApplyRecord;
 }
 
+/** 可绑定的字典选项 */
+export interface CodegenDictOption {
+  code: string;
+  name: string;
+}
+
+/** 关联/子表配置时的数据表列信息 */
+export interface CodegenRelationColumn {
+  name: string;
+  label: string;
+  dataType: string;
+}
+
+/** 关联/子表配置时的数据表候选项 */
+export interface CodegenRelationTable {
+  name: string;
+  comment: string;
+  columns: CodegenRelationColumn[];
+}
+
 /** 生成器运行环境信息 */
 export interface CodegenMeta {
   /** 当前环境是否允许直接写入项目源码（仅开发环境为 true） */
   canApply: boolean;
+  /** 可绑定的启用字典列表 */
+  dicts?: CodegenDictOption[];
+  /** 关联字段、主子表可选择的数据表及列 */
+  relationTables?: CodegenRelationTable[];
 }
 
 /** 上级菜单可选项节点 */

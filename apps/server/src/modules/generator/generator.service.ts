@@ -63,10 +63,61 @@ export class GeneratorService {
     this.workspaceRoot = resolveWorkspaceRoot(process.cwd());
   }
 
-  /** 当前环境是否允许直接写入源码（仅非生产环境允许） */
-  getMeta(): CodegenMeta {
+  /** 当前环境是否允许直接写入源码（仅非生产环境允许），并返回字典与关联表可选项 */
+  async getMeta(): Promise<CodegenMeta> {
     const env = this.configService.get<string>('app.env') ?? 'development';
-    return { canApply: env !== 'production' };
+    const canApply = env !== 'production';
+
+    let dicts: NonNullable<CodegenMeta['dicts']> = [];
+    try {
+      dicts = (await this.dataSource.query(
+        `SELECT code, name FROM sys_dict_type WHERE status = 1 ORDER BY id ASC`
+      )) as Array<{ code: string; name: string }>;
+    } catch {
+      dicts = [];
+    }
+
+    let relationTables: NonNullable<CodegenMeta['relationTables']> = [];
+    try {
+      const rows = (await this.dataSource.query(
+        `SELECT t.TABLE_NAME AS name,
+                t.TABLE_COMMENT AS comment,
+                c.COLUMN_NAME AS columnName,
+                c.COLUMN_COMMENT AS columnComment,
+                c.DATA_TYPE AS dataType
+           FROM information_schema.TABLES t
+           JOIN information_schema.COLUMNS c
+             ON c.TABLE_SCHEMA = t.TABLE_SCHEMA
+            AND c.TABLE_NAME = t.TABLE_NAME
+          WHERE t.TABLE_SCHEMA = DATABASE()
+            AND t.TABLE_TYPE = 'BASE TABLE'
+          ORDER BY t.TABLE_NAME ASC, c.ORDINAL_POSITION ASC`
+      )) as Array<{
+        name: string;
+        comment: string | null;
+        columnName: string;
+        columnComment: string | null;
+        dataType: string;
+      }>;
+      const tableMap = new Map<string, NonNullable<CodegenMeta['relationTables']>[number]>();
+      for (const row of rows) {
+        let table = tableMap.get(row.name);
+        if (!table) {
+          table = { name: row.name, comment: row.comment ?? '', columns: [] };
+          tableMap.set(row.name, table);
+        }
+        table.columns.push({
+          name: row.columnName,
+          label: row.columnComment ?? row.columnName,
+          dataType: String(row.dataType).toLowerCase()
+        });
+      }
+      relationTables = [...tableMap.values()];
+    } catch {
+      relationTables = [];
+    }
+
+    return { canApply, dicts, relationTables };
   }
 
   /** 查询当前数据库的全部业务表（含行数与字段数） */
@@ -152,7 +203,19 @@ export class GeneratorService {
       maxLength: row.maxLength === null || row.maxLength === undefined ? null : Number(row.maxLength)
     }));
 
-    return inferSchema({ name: tableRows[0].name, comment: tableRows[0].comment ?? '' }, columns);
+    let dictCodes: string[] = [];
+    try {
+      const dictRows = (await this.dataSource.query(
+        `SELECT code FROM sys_dict_type WHERE status = 1 ORDER BY id ASC`
+      )) as Array<{ code: string }>;
+      dictCodes = dictRows.map((row) => row.code);
+    } catch {
+      dictCodes = [];
+    }
+
+    return inferSchema({ name: tableRows[0].name, comment: tableRows[0].comment ?? '' }, columns, {
+      dictCodes
+    });
   }
 
   /** 查询可作为上级挂载的菜单树（目录与页面，不含按钮） */
@@ -218,9 +281,10 @@ export class GeneratorService {
       `SELECT id FROM sys_menu WHERE type = 'menu' AND path = ? AND component = ?`,
       [schema.routePath, component]
     )) as Array<{ id: number }>;
+    const actions = ['create', 'update', 'delete', ...(schema.excel ? ['export', 'import'] : [])];
     const buttonRows = (await this.dataSource.query(
-      `SELECT id FROM sys_menu WHERE type = 'button' AND permission IN (?, ?, ?)`,
-      [`${permPrefix}:create`, `${permPrefix}:update`, `${permPrefix}:delete`]
+      `SELECT id FROM sys_menu WHERE type = 'button' AND permission IN (${actions.map(() => '?').join(', ')})`,
+      actions.map((action) => `${permPrefix}:${action}`)
     )) as Array<{ id: number }>;
 
     let ids = [...new Set([...menuRows, ...buttonRows].map((row) => Number(row.id)))];
@@ -254,7 +318,8 @@ export class GeneratorService {
 
   /** 生产环境禁止修改源码，统一在服务层拦截 */
   private assertCanApply(): void {
-    if (!this.getMeta().canApply) {
+    const env = this.configService.get<string>('app.env') ?? 'development';
+    if (env === 'production') {
       throw BusinessException.business('生产环境仅支持预览与下载，禁止直接写入源码');
     }
   }
